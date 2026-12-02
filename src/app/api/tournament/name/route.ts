@@ -1,5 +1,3 @@
-"use server"
-
 import { removeTournament } from "@/database/removeTournament";
 import { updateTournament } from "@/database/updateTournament";
 import { getSession } from "@/helpers/getsession";

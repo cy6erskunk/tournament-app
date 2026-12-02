@@ -1,5 +1,3 @@
-"use server";
-
 import { getTournamentPlayers } from "@/database/getTournamentPlayers";
 import { addPlayers } from "@/database/newPlayer";
 import { getSession } from "@/helpers/getsession";
