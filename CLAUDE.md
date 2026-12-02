@@ -14,7 +14,7 @@ Tournament App is a full-stack Next.js application for managing tournaments, eve
 - Run `npm install` first if dependencies are not installed
 - If tests fail, fix them before committing
 - Update test expectations when changing functionality (e.g., cookie settings, API responses)
-- All 265 tests should pass
+- All tests should pass
 
 **Workflow:**
 
@@ -33,7 +33,7 @@ npm run test         # Run tests once
 npm run test:watch   # Run tests in watch mode
 npm run lint         # Run ESLint (Next.js 16+: uses 'eslint' directly, not 'next lint')
 npm run lint:fix     # Run ESLint with auto-fix
-npm run build        # Run tests + build for production
+npm run build        # Build for production (runs migrations via postbuild)
 npm run prod         # Run tests + build + start production server
 npm run start        # Start production server
 ```
@@ -283,7 +283,7 @@ The admin panel provides centralized management for users, devices, and audit lo
 
 ## Build Process
 
-- Tests run automatically before builds (`npm run build`)
+- Tests run in CI (`.github/workflows/node.js.yml`) and via `npm run prod`, not as part of `npm run build`
 - TypeScript compilation with strict mode
 - Tailwind CSS processing with autoprefixer
 - Production builds include internationalization optimization

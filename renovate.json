@@ -5,5 +5,17 @@
     "github>cy6erskunk/renovate-config:automerge-minor-patch-devdeps",
     "github>cy6erskunk/renovate-config:automerge-patch-deps",
     "github>cy6erskunk/renovate-config:supply-chain-security"
+  ],
+  "packageRules": [
+    {
+      "description": "Hold ESLint majors until eslint-plugin-react (via eslint-config-next) supports them",
+      "matchPackageNames": [
+        "eslint"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    }
   ]
 }
