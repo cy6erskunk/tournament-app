@@ -32,9 +32,6 @@ export default defineConfig(
     },
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
-      // Server actions and Next route handlers must be async even when they
-      // don't await anything
-      '@typescript-eslint/require-await': 'off',
       // Async event handlers in JSX attributes are fine in React
       '@typescript-eslint/no-misused-promises': [
         'warn',
@@ -43,9 +40,17 @@ export default defineConfig(
     },
   },
   {
+    // Server actions must be async even when they don't await anything
+    files: ['src/database/**'],
+    rules: {
+      '@typescript-eslint/require-await': 'off',
+    },
+  },
+  {
     // Vitest mocks are loosely typed by nature
     files: ['**/*.test.{ts,tsx}'],
     rules: {
+      '@typescript-eslint/require-await': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',

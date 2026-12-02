@@ -42,7 +42,6 @@ export function UserContextProvider({ children, initialUser }: UserContextProvid
     }
     getUserData().catch((error) => {
       console.error("Error loading session:", error);
-      setUser(null);
     });
   }, [initialUser]);
 
