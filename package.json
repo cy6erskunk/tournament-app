@@ -12,7 +12,7 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest run",
+    "test:watch": "vitest",
     "migrate": "tsx --env-file=.env src/database/migrator.ts",
     "migrate:down": "tsx --env-file=.env src/database/migrate-down.ts",
     "migrate:create": "tsx scripts/create-migration.ts",
@@ -35,7 +35,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "3.3.7",
     "@tailwindcss/postcss": "4.3.3",
     "@testing-library/react": "16.3.3",
     "@types/bcrypt": "6.0.0",
