@@ -32,12 +32,12 @@ export default function DeviceManagement() {
   };
 
   useEffect(() => {
-    fetchDevices();
+    void fetchDevices();
   }, []);
 
   const handleDeviceDeleted = () => {
     setDeletingDevice(null);
-    fetchDevices();
+    void fetchDevices();
   };
 
   const formatDate = (timestamp: Date | string) => {

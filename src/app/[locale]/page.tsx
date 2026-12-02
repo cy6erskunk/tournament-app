@@ -2,7 +2,7 @@ import Image from "next/image";
 import Languages from "@/components/languages";
 import Login from "@/components/login";
 
-export default async function Home() {
+export default function Home() {
   return (
     <div className="flex-1 justify-center px-6 py-12 lg:px-8 min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0">
       <Languages />

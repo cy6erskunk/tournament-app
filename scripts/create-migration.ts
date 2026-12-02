@@ -59,4 +59,7 @@ export async function down(db: Kysely<any>): Promise<void> {
 }
 
 const migrationName = process.argv[2]
-createMigration(migrationName)
+createMigration(migrationName).catch((error) => {
+  console.error('❌ Failed to create migration:', error)
+  process.exit(1)
+})

@@ -65,7 +65,7 @@ export async function addPlayer(
       };
     }
 
-    const result = (await db
+    const result = await db
       .insertInto("tournament_players")
       .values({
         player_name: user.player_name,
@@ -75,7 +75,7 @@ export async function addPlayer(
         pool_id: poolId,
       })
       .returningAll()
-      .executeTakeFirst()) as TournamentPlayers | undefined;
+      .executeTakeFirst();
 
     if (!result) {
       return { success: false, error: "Error adding player to tournament" };

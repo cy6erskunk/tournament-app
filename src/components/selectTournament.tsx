@@ -77,7 +77,10 @@ export default function SelectTournament() {
       setLoading(false);
       setTournamentsLength(recentTournaments.value.length);
     }
-    fetchTournaments();
+    fetchTournaments().catch((error) => {
+      console.error("Error loading tournaments:", error);
+      setLoading(false);
+    });
   }, []);
 
   async function loadMoreTournaments() {

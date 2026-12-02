@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     });
   }
 
-  let tournamentResult = await getTournamentWithId(data.value.tournamentId);
+  const tournamentResult = await getTournamentWithId(data.value.tournamentId);
 
   if (!tournamentResult.success) {
     return new Response(tournamentResult.error, { status: 400 });

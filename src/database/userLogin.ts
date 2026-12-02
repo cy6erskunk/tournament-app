@@ -37,10 +37,10 @@ export async function userLogin(
       };
     }
 
-    const user = {
+    const user: UserAccountInfo = {
       name: result.username,
       role: result.role,
-    } as UserAccountInfo;
+    };
     return { success: true, value: user };
   } catch (error) {
     return { success: false, error: "Error logging in" };

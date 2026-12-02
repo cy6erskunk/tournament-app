@@ -104,12 +104,17 @@ export function TournamentContextProvider({
       const rounds = roundResult.success ? roundResult.value : [];
       const hasPoolsRound = rounds.some((r) => r.type === "pools");
       if (hasPoolsRound && poolsToSet.length === 0) {
-        const createRes = await fetch(`/api/tournament/${tournamentId}/pools`, {
-          method: "POST",
-        });
-        if (createRes.ok) {
-          const pool = await createRes.json();
-          poolsToSet = [pool];
+        // Don't let a failed auto-create hide players that loaded fine
+        try {
+          const createRes = await fetch(`/api/tournament/${tournamentId}/pools`, {
+            method: "POST",
+          });
+          if (createRes.ok) {
+            const pool = await createRes.json();
+            poolsToSet = [pool];
+          }
+        } catch (error) {
+          console.error("Error creating default pool:", error);
         }
       }
 
@@ -119,7 +124,10 @@ export function TournamentContextProvider({
       setPlayers(playerResult.value);
     }
 
-    fetchTournamentData();
+    fetchTournamentData().catch((error) => {
+      console.error("Error loading tournament:", error);
+      setLoading(false);
+    });
   }, [params.id, initialTournament?.id]);
 
   const value = useMemo(

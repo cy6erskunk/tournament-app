@@ -20,7 +20,7 @@ export async function getTournament(
       return { success: false, error: "No tournaments found" };
     }
 
-    return { success: true, value: tournaments as Tournament };
+    return { success: true, value: tournaments };
   } catch (error) {
     console.log(error);
     return { success: false, error: "Error fetching tournaments" };
@@ -41,7 +41,7 @@ export async function getTournamentWithId(
       return { success: false, error: "No tournaments found" };
     }
 
-    return { success: true, value: tournaments as Tournament };
+    return { success: true, value: tournaments };
   } catch (error) {
     console.log(error);
     return { success: false, error: "Error fetching tournaments" };
@@ -63,7 +63,7 @@ export async function getTournamentToday(
       return { success: false, error: "No tournament found" };
     }
 
-    return { success: true, value: tournament as Tournament };
+    return { success: true, value: tournament };
   } catch (error) {
     console.log(error);
     return { success: false, error: "Could not fetch tournament players" };
@@ -87,7 +87,7 @@ export async function getRecentTournaments(getOffset: number): Promise<
       return { success: false, error: "No tournaments found" };
     }
 
-    return { success: true, value: tournaments as Tournament[] };
+    return { success: true, value: tournaments };
   } catch (error) {
     console.log(error);
     return { success: false, error: "Could not fetch tournaments" };

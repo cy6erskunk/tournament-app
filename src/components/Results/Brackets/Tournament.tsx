@@ -77,7 +77,7 @@ export default function Tournament() {
       const matches = new Map<number, Match>();
 
       // Populate matches based on found match IDs
-      for (let pair of pairs) {
+      for (const pair of pairs) {
         const [i1, i2] = pair;
         const p1 = i1.player;
         const p2 = i2.player;
@@ -97,7 +97,7 @@ export default function Tournament() {
       }
 
       // Fill in the blanks for pairs that don't have matches
-      for (let i in pairs) {
+      for (const i in pairs) {
         const matchId = Number(i) + 1;
         if (matches.has(matchId)) continue;
 
@@ -388,7 +388,9 @@ export default function Tournament() {
         return;
       }
     }
-    fetchTournamentsForSeeding();
+    fetchTournamentsForSeeding().catch((error) => {
+      console.error("Error loading tournaments for seeding:", error);
+    });
   }, []);
 
   // TODO: Handle the case where tournament is null

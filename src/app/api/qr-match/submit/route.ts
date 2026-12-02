@@ -19,7 +19,7 @@ function getCorsHeaders() {
   };
 }
 
-export async function OPTIONS(request: Request) {
+export function OPTIONS(request: Request) {
   return new Response(null, {
     status: 200,
     headers: getCorsHeaders(),

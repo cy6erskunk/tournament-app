@@ -251,7 +251,7 @@ export default function BulkMatchEntry({ closeModal }: BulkMatchEntryProps) {
           opponentIndex,
           player1Name: players[playerIndex].player.player_name,
           player2Name: players[opponentIndex].player.player_name,
-          hits: player1Hits as number,
+          hits: player1Hits,
         });
       }
     }

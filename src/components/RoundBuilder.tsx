@@ -39,7 +39,7 @@ export default function RoundBuilder({ rounds, onChange }: Props) {
             onClick={() => onChange(preset.rounds)}
             className="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
           >
-            {t(preset.key as Parameters<typeof t>[0])}
+            {t(preset.key)}
           </button>
         ))}
       </div>

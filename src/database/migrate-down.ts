@@ -32,4 +32,7 @@ async function migrateDown() {
   await db.destroy()
 }
 
-migrateDown()
+migrateDown().catch((error) => {
+  console.error('❌ Rollback failed:', error)
+  process.exit(1)
+})

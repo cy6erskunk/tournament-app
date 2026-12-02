@@ -82,7 +82,7 @@ export class LeaderboardBuilder {
     }
 
     this.p.sort((a, b) => {
-      let comparison = compareFunction(a, b);
+      const comparison = compareFunction(a, b);
       return this.asc ? comparison : -comparison;
     });
 

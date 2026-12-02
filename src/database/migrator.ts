@@ -32,4 +32,7 @@ async function migrateToLatest() {
   await db.destroy()
 }
 
-migrateToLatest()
+migrateToLatest().catch((error) => {
+  console.error('❌ Migration failed:', error)
+  process.exit(1)
+})

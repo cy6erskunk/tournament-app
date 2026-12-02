@@ -64,7 +64,7 @@ const EditMatch = ({ closeModal, player, opponent }: EditmatchProps) => {
   );
   const isPrioRequired = player1Hits === player2Hits;
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     setLoading(true);
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
@@ -118,11 +118,17 @@ const EditMatch = ({ closeModal, player, opponent }: EditmatchProps) => {
           form.winner = form.player2;
         }
 
-        updateHandler(form as MatchFormSubmit);
+        updateHandler(form as MatchFormSubmit).catch((error) => {
+          console.error("Error updating match:", error);
+          alert(t("unexpectederror"));
+        });
         closeModal();
       }
     } else if (buttonValue === "Delete") {
-      deleteHandler(form);
+      deleteHandler(form).catch((error) => {
+        console.error("Error deleting match:", error);
+        alert(t("unexpectederror"));
+      });
       closeModal();
     }
 

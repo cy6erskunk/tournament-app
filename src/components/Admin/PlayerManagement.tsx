@@ -29,17 +29,17 @@ export default function PlayerManagement() {
   };
 
   useEffect(() => {
-    fetchPlayers();
+    void fetchPlayers();
   }, []);
 
   const handlePlayerCreated = () => {
     setCreateModalOpen(false);
-    fetchPlayers();
+    void fetchPlayers();
   };
 
   const handlePlayerEdited = () => {
     setEditingPlayer(null);
-    fetchPlayers();
+    void fetchPlayers();
   };
 
   if (loading) {

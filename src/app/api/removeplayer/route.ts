@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   }
 
   // get tournament id for matches table
-  let tournamentResult = await removeTournamentPlayer(data.value.tournamentId, data.value.name);
+  const tournamentResult = await removeTournamentPlayer(data.value.tournamentId, data.value.name);
 
   if (!tournamentResult.success) {
     return new Response(tournamentResult.error, { status: 404 });
