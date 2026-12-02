@@ -14,10 +14,10 @@ type Params = {
 };
 
 function seeding(players: Player[]) {
-  let participantsCount = players.length;
-  let rounds = Math.ceil(Math.log(participantsCount) / Math.log(2));
-  let bracketSize = Math.pow(2, rounds);
-  let requiredByes = bracketSize - participantsCount;
+  const participantsCount = players.length;
+  const rounds = Math.ceil(Math.log(participantsCount) / Math.log(2));
+  const bracketSize = Math.pow(2, rounds);
+  const requiredByes = bracketSize - participantsCount;
 
   // console.log(`Number of participants: ${participantsCount}`);
   // console.log(`Number of rounds: ${rounds}`);
@@ -31,8 +31,8 @@ function seeding(players: Player[]) {
   let matches = [[1, 2]];
 
   for (let round = 1; round < rounds; round++) {
-    let roundMatches: number[][] = [];
-    let sum = Math.pow(2, round + 1) + 1;
+    const roundMatches: number[][] = [];
+    const sum = Math.pow(2, round + 1) + 1;
 
     for (let i = 0; i < matches.length; i++) {
       let home = changeIntoBye(matches[i][0], participantsCount);
@@ -114,8 +114,8 @@ export async function GET(request: Request, { params }: Params) {
 
   const res = seeding(status.value)
     .map((seeds, i) => {
-      let p1 = status.value[seeds[0] - 1] ?? null;
-      let p2 = status.value[seeds[1] - 1] ?? null;
+      const p1 = status.value[seeds[0] - 1] ?? null;
+      const p2 = status.value[seeds[1] - 1] ?? null;
 
       if (p1) {
         // Remove old matches and set new tournament id

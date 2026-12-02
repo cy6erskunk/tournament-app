@@ -75,7 +75,7 @@ export function Player({
           return {
             player: p.player,
             matches,
-          } as Player;
+          };
         });
       });
     }

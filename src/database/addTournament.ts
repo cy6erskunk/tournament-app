@@ -46,7 +46,7 @@ export async function createTournament(
       if (hasPoolRound) {
         await trx
           .insertInto("pools")
-          .values({ tournament_id: t.id as number, name: "Pool 1" })
+          .values({ tournament_id: t.id, name: "Pool 1" })
           .execute();
       }
 
@@ -54,7 +54,7 @@ export async function createTournament(
         .insertInto("rounds")
         .values(
           rounds.map((r, i) => ({
-            tournament_id: t.id as number,
+            tournament_id: t.id,
             round_order: i + 1,
             type: r.type,
           })),
@@ -64,7 +64,7 @@ export async function createTournament(
       return t;
     });
 
-    return { success: true, value: tournament as Tournament };
+    return { success: true, value: tournament };
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Could not insert new tournament";
