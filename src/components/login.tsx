@@ -23,7 +23,9 @@ export default function Login() {
       }
       await removeCookie("token");
     }
-    checkSession();
+    checkSession().catch((error) => {
+      console.error("Error checking session:", error);
+    });
   }, [router]);
 
   const submitForm = async (event: FormEvent<HTMLFormElement>) => {

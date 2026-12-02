@@ -35,7 +35,9 @@ const TournamentButtons = () => {
       }
       setPlayersList(fetchPlayers.value);
     }
-    fetchPlayerNames();
+    fetchPlayerNames().catch((error) => {
+      console.error("Error loading players:", error);
+    });
   }, [account.user]);
 
   const isSeeded = context.players.some(

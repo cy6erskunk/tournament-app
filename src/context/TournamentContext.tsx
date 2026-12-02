@@ -119,7 +119,10 @@ export function TournamentContextProvider({
       setPlayers(playerResult.value);
     }
 
-    fetchTournamentData();
+    fetchTournamentData().catch((error) => {
+      console.error("Error loading tournament:", error);
+      setLoading(false);
+    });
   }, [params.id, initialTournament?.id]);
 
   const value = useMemo(

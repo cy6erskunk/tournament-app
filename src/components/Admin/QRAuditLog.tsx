@@ -32,7 +32,7 @@ export default function QRAuditLog() {
   }, [t]);
 
   useEffect(() => {
-    fetchLogs();
+    void fetchLogs();
   }, [fetchLogs]);
 
   useEffect(() => {

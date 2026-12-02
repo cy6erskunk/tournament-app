@@ -39,7 +39,7 @@ export default function QRMatchCode({ matchData, size = 200 }: QRMatchCodeProps)
       }
     };
 
-    generateQRCode();
+    void generateQRCode();
   }, [matchData, size]);
 
   if (isLoading) {

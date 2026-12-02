@@ -118,11 +118,13 @@ const EditMatch = ({ closeModal, player, opponent }: EditmatchProps) => {
           form.winner = form.player2;
         }
 
-        updateHandler(form as MatchFormSubmit);
+        updateHandler(form as MatchFormSubmit).catch(() =>
+          alert(t("unexpectederror")),
+        );
         closeModal();
       }
     } else if (buttonValue === "Delete") {
-      deleteHandler(form);
+      deleteHandler(form).catch(() => alert(t("unexpectederror")));
       closeModal();
     }
 

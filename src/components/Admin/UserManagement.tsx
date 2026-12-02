@@ -35,22 +35,22 @@ export default function UserManagement() {
   };
 
   useEffect(() => {
-    fetchUsers();
+    void fetchUsers();
   }, []);
 
   const handleUserCreated = () => {
     setCreateModalOpen(false);
-    fetchUsers();
+    void fetchUsers();
   };
 
   const handleUserUpdated = () => {
     setEditingUser(null);
-    fetchUsers();
+    void fetchUsers();
   };
 
   const handleUserDeleted = () => {
     setDeletingUser(null);
-    fetchUsers();
+    void fetchUsers();
   };
 
   if (loading) {

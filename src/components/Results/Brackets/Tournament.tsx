@@ -388,7 +388,9 @@ export default function Tournament() {
         return;
       }
     }
-    fetchTournamentsForSeeding();
+    fetchTournamentsForSeeding().catch((error) => {
+      console.error("Error loading tournaments for seeding:", error);
+    });
   }, []);
 
   // TODO: Handle the case where tournament is null

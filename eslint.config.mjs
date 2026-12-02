@@ -1,9 +1,11 @@
+import { defineConfig } from 'eslint/config';
 import nextConfig from 'eslint-config-next/core-web-vitals';
 import i18next from 'eslint-plugin-i18next';
 import tseslint from 'typescript-eslint';
 
 // Report every enabled rule as a warning, so the existing backlog shows up
 // without failing CI. Promote rules to errors as their warnings are fixed.
+// Only rewrites the preset: rules set explicitly below keep their severity.
 const asWarnings = (configs) =>
   configs.map((config) => ({
     ...config,
@@ -17,7 +19,7 @@ const asWarnings = (configs) =>
     ),
   }));
 
-export default tseslint.config(
+export default defineConfig(
   ...nextConfig,
   {
     files: ['**/*.{ts,tsx}'],
@@ -29,6 +31,10 @@ export default tseslint.config(
       },
     },
     rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      // Server actions and Next route handlers must be async even when they
+      // don't await anything
+      '@typescript-eslint/require-await': 'off',
       // Async event handlers in JSX attributes are fine in React
       '@typescript-eslint/no-misused-promises': [
         'warn',

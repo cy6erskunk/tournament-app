@@ -40,7 +40,10 @@ export function UserContextProvider({ children, initialUser }: UserContextProvid
 
       setUser(session.value);
     }
-    getUserData();
+    getUserData().catch((error) => {
+      console.error("Error loading session:", error);
+      setUser(null);
+    });
   }, [initialUser]);
 
   const value = useMemo(
