@@ -97,14 +97,14 @@ export default function Tournament() {
       }
 
       // Fill in the blanks for pairs that don't have matches
-      for (const i in pairs) {
-        const matchId = Number(i) + 1;
+      for (const [idx, pair] of pairs.entries()) {
+        const matchId = idx + 1;
         if (matches.has(matchId)) continue;
 
         const match: Match = {
           match: matchId,
-          player1: pairs[i][0].player,
-          player2: pairs[i][1].player,
+          player1: pair[0].player,
+          player2: pair[1].player,
           player1_hits: 0,
           player2_hits: 0,
           tournament_id: tournamentId,
