@@ -69,10 +69,25 @@ describe("GET /api/tournament/[tournamentId]/rounds", () => {
     expect(getRounds).not.toHaveBeenCalled();
   });
 
-  it("returns 400 for an invalid tournament id", async () => {
-    const response = await GET(request(), makeParams("abc"));
+  it("returns 500 when the tournament lookup itself fails", async () => {
+    vi.mocked(requireTournamentAccess).mockResolvedValue({
+      success: false,
+      error: "Error fetching tournaments",
+    });
 
-    expect(response.status).toBe(400);
-    expect(requireTournamentAccess).not.toHaveBeenCalled();
+    const response = await GET(request(), makeParams("7"));
+
+    expect(response.status).toBe(500);
+    expect(getRounds).not.toHaveBeenCalled();
   });
+
+  it.each(["abc", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+    "returns 400 for invalid tournament id %j",
+    async (id) => {
+      const response = await GET(request(), makeParams(id));
+
+      expect(response.status).toBe(400);
+      expect(requireTournamentAccess).not.toHaveBeenCalled();
+    },
+  );
 });

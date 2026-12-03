@@ -12,14 +12,14 @@ import * as rounds from "@/database/getRounds";
 import * as addTournament from "@/database/addTournament";
 import * as removePlayer from "@/database/removeTournamentPlayer";
 import { INVALID_INPUT } from "@/helpers/actionErrors";
+import { tournamentIdSchema } from "@/helpers/tournamentId";
 import {
   requireAdmin,
   requireSession,
   requireTournamentAccess,
 } from "@/helpers/authorization";
 
-// ids are Postgres int4
-const tournamentId = z.int32().positive();
+const tournamentId = tournamentIdSchema;
 const invalid = { success: false as const, error: INVALID_INPUT };
 
 export async function getTournamentWithId(id: number) {

@@ -2,7 +2,8 @@ import { getRounds, createRoundNext, deleteRound } from "@/database/getRounds";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
 import { requireTournamentAccess } from "@/helpers/authorization";
-import { UNAUTHORIZED } from "@/helpers/actionErrors";
+import { TOURNAMENT_NOT_FOUND, UNAUTHORIZED } from "@/helpers/actionErrors";
+import { parseTournamentIdParam } from "@/helpers/tournamentId";
 import type { RoundType } from "@/database/getRounds";
 
 type CreateRoundData = {
@@ -18,18 +19,22 @@ export async function GET(
   { params }: { params: Promise<{ tournamentId: string }> },
 ) {
   const { tournamentId } = await params;
-  const id = Number(tournamentId);
+  const id = parseTournamentIdParam(tournamentId);
 
-  if (isNaN(id)) {
+  if (id === null) {
     return new Response("Invalid tournament ID", { status: 400 });
   }
 
   // Same rule as the tournament page: public tournaments are open to anyone
   const access = await requireTournamentAccess(id);
   if (!access.success) {
-    return access.error === UNAUTHORIZED
-      ? new Response("Unauthorized access", { status: 403 })
-      : new Response("Tournament not found", { status: 404 });
+    if (access.error === UNAUTHORIZED) {
+      return new Response("Unauthorized access", { status: 403 });
+    }
+    if (access.error === TOURNAMENT_NOT_FOUND) {
+      return new Response("Tournament not found", { status: 404 });
+    }
+    return new Response(access.error, { status: 500 });
   }
 
   const result = await getRounds(id);

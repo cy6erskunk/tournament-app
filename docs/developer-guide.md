@@ -189,7 +189,7 @@ Each file provides functions for a specific domain:
 | `getUsers.ts`        | User management (CRUD, role updates, password changes)   |
 | `getDevices.ts`      | Device management (register, list, delete)               |
 | `getQRAuditLogs.ts`  | QR audit log retrieval                                   |
-| `db.ts`              | Database connection setup (Kysely + Neon)                |
+| `database.ts`        | Database connection setup (Kysely + Neon)                |
 | `migrator.ts`        | Migration execution logic                                |
 
 **Pattern**: Functions accept typed parameters and return typed results. Errors are propagated to API routes for HTTP status code mapping.
@@ -248,7 +248,7 @@ components/
 
 ### Connection
 
-The database connection is set up in `src/database/db.ts` using Kysely with the Neon serverless driver. It reads `POSTGRES_URL` from the environment.
+The database connection is set up in `src/database/database.ts` using Kysely with the Neon serverless driver. It reads `POSTGRES_URL` from the environment.
 
 ### Creating Migrations
 
@@ -631,18 +631,27 @@ For Server Actions, use the guards in `src/helpers/authorization.ts` instead (se
 3. Only then call the database layer
 
 ```typescript
+// src/actions/tournaments.ts (excerpt)
 "use server";
+
+import { z } from "zod";
+import * as removePlayer from "@/database/removeTournamentPlayer";
+import { INVALID_INPUT } from "@/helpers/actionErrors";
+import { requireAdmin } from "@/helpers/authorization";
+import { tournamentIdSchema } from "@/helpers/tournamentId";
+
+const removePlayerArgs = z.tuple([tournamentIdSchema, z.string().min(1)]);
 
 export async function removeTournamentPlayer(id: number, playerName: string) {
   const input = removePlayerArgs.safeParse([id, playerName]);
   if (!input.success) return { success: false as const, error: INVALID_INPUT };
   const session = await requireAdmin();
   if (!session.success) return session;
-  return db.removeTournamentPlayer(...input.data);
+  return removePlayer.removeTournamentPlayer(...input.data);
 }
 ```
 
-`src/actions/` is the only place with `"use server"`. `src/database/` modules are `server-only`: client components may only `import type` from them.
+`src/actions/` is the only place with `"use server"`. `src/database/` modules are marked `import "server-only"` (except `database.ts`, which the plain-Node migration scripts import): client components may only `import type` from them.
 
 **Pages**: The admin layout (`src/app/[locale]/admin/layout.tsx`) performs a server-side role check and redirects non-admins.
 

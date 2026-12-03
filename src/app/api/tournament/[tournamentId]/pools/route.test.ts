@@ -120,6 +120,32 @@ describe("GET /api/tournament/[tournamentId]/pools", () => {
     expect(response.status).toBe(404);
     expect(getPools).not.toHaveBeenCalled();
   });
+
+  it("should return 500 when the tournament lookup itself fails", async () => {
+    vi.mocked(requireTournamentAccess).mockResolvedValue({
+      success: false,
+      error: "Error fetching tournaments",
+    });
+
+    const response = await GET(makeRequest("GET"), {
+      params: makeParams("7"),
+    });
+
+    expect(response.status).toBe(500);
+    expect(getPools).not.toHaveBeenCalled();
+  });
+
+  it.each(["1.5", "-1", "0x10", "2147483648"])(
+    "should return 400 for malformed tournament ID %j",
+    async (id) => {
+      const response = await GET(makeRequest("GET"), {
+        params: makeParams(id),
+      });
+
+      expect(response.status).toBe(400);
+      expect(requireTournamentAccess).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("POST /api/tournament/[tournamentId]/pools", () => {

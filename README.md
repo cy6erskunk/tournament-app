@@ -190,7 +190,7 @@ Round-robin tournaments support multiple pools (groups) of fencers. All players 
 
 ### API Endpoints
 
-- `GET /api/tournament/:id/pools` — list pools for a tournament
+- `GET /api/tournament/:id/pools` — list pools for a tournament (public tournaments: anyone; otherwise logged-in users)
 - `POST /api/tournament/:id/pools` — create a pool (admin only); name is auto-generated
 - `DELETE /api/tournament/:id/pools` — delete a pool by `poolId` in the request body (admin only)
 - `POST /api/tournament/:id/pools/:poolId/players` — assign a player to a pool; use `poolId=0` to remove a player from their pool

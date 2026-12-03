@@ -6,8 +6,9 @@ import Tournament from "@/types/Tournament";
 import type { UserAccountInfo } from "@/context/UserContext";
 import { UNAUTHORIZED } from "@/helpers/actionErrors";
 
-// Server-side access checks for Server Actions (src/actions). Not an action
-// module itself: these must never be callable from the client.
+// Server-side access checks, used by Server Actions (src/actions) and API
+// routes. Not an action module itself: these must never be callable from the
+// client.
 
 export async function requireSession(): Promise<
   Result<UserAccountInfo, string>
