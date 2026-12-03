@@ -7,7 +7,7 @@ import "../../node_modules/flag-icons/css/flag-icons.min.css";
 import Languages from "./languages";
 import { useTranslations } from "next-intl";
 import { useLocale } from "next-intl";
-import { logout } from "@/helpers/logout";
+import { logout } from "@/actions/auth";
 import { useUserContext } from "@/context/UserContext";
 
 interface NavbarProps {

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET, POST, DELETE } from "./route";
 import { getPools, createPool, deletePool } from "@/database/getPools";
 import { getSession } from "@/helpers/getsession";
+import { requireTournamentAccess } from "@/helpers/authorization";
+import { TOURNAMENT_NOT_FOUND, UNAUTHORIZED } from "@/helpers/actionErrors";
 
 vi.mock("@/database/getPools", () => ({
   getPools: vi.fn(),
@@ -11,6 +13,10 @@ vi.mock("@/database/getPools", () => ({
 
 vi.mock("@/helpers/getsession", () => ({
   getSession: vi.fn(),
+}));
+
+vi.mock("@/helpers/authorization", () => ({
+  requireTournamentAccess: vi.fn(),
 }));
 
 const makeRequest = (
@@ -31,6 +37,10 @@ const makeParams = (tournamentId: string = "1") =>
 describe("GET /api/tournament/[tournamentId]/pools", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(requireTournamentAccess).mockResolvedValue({
+      success: true,
+      value: { id: 1, name: "Cup", public_results: true } as any,
+    });
   });
 
   it("should return pools for a tournament", async () => {
@@ -82,6 +92,61 @@ describe("GET /api/tournament/[tournamentId]/pools", () => {
 
     expect(response.status).toBe(400);
   });
+
+  it("should return 403 without access to the tournament", async () => {
+    vi.mocked(requireTournamentAccess).mockResolvedValue({
+      success: false,
+      error: UNAUTHORIZED,
+    });
+
+    const response = await GET(makeRequest("GET"), {
+      params: makeParams("7"),
+    });
+
+    expect(response.status).toBe(403);
+    expect(requireTournamentAccess).toHaveBeenCalledWith(7);
+    expect(getPools).not.toHaveBeenCalled();
+  });
+
+  it("should return 404 when a logged-in user asks for a missing tournament", async () => {
+    vi.mocked(requireTournamentAccess).mockResolvedValue({
+      success: false,
+      error: TOURNAMENT_NOT_FOUND,
+    });
+
+    const response = await GET(makeRequest("GET"), {
+      params: makeParams("7"),
+    });
+
+    expect(response.status).toBe(404);
+    expect(getPools).not.toHaveBeenCalled();
+  });
+
+  it("should return 500 when the tournament lookup itself fails", async () => {
+    vi.mocked(requireTournamentAccess).mockResolvedValue({
+      success: false,
+      error: "Error fetching tournaments",
+    });
+
+    const response = await GET(makeRequest("GET"), {
+      params: makeParams("7"),
+    });
+
+    expect(response.status).toBe(500);
+    expect(getPools).not.toHaveBeenCalled();
+  });
+
+  it.each(["1.5", "-1", "0x10", "2147483648"])(
+    "should return 400 for malformed tournament ID %j",
+    async (id) => {
+      const response = await GET(makeRequest("GET"), {
+        params: makeParams(id),
+      });
+
+      expect(response.status).toBe(400);
+      expect(requireTournamentAccess).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("POST /api/tournament/[tournamentId]/pools", () => {

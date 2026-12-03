@@ -41,7 +41,7 @@ export default defineConfig(
   },
   {
     // Server actions must be async even when they don't await anything
-    files: ['src/database/**'],
+    files: ['src/actions/**'],
     rules: {
       '@typescript-eslint/require-await': 'off',
     },

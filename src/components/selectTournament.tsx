@@ -5,7 +5,7 @@ import NewTournament from "@/components/newTournament";
 import { useTranslations } from "next-intl";
 import Tournament from "@/types/Tournament";
 import { useEffect, useState } from "react";
-import { getRecentTournaments } from "@/database/getTournament";
+import { getRecentTournaments } from "@/actions/tournaments";
 import { useUserContext } from "@/context/UserContext";
 import { TrashIcon } from "@heroicons/react/24/outline";
 import Button from "@/components/Button";

@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 import { Result } from "@/types/result";
 import { db } from "./database";
 import { Users } from "@/types/Kysely";

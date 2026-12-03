@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { UserInfo } from "@/database/getUsers";
+import type { UserInfo } from "@/database/getUsers";
 import Modal from "./Modal";
 import Button from "../Button";
 

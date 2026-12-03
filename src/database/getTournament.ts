@@ -1,6 +1,6 @@
-"use server";
-
+import "server-only";
 import { Result } from "@/types/result";
+import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 import { db } from "./database";
 import Tournament from "@/types/Tournament";
 import { sql } from "kysely";
@@ -17,7 +17,7 @@ export async function getTournament(
       .executeTakeFirst()
 
     if (!tournaments) {
-      return { success: false, error: "No tournaments found" };
+      return { success: false, error: TOURNAMENT_NOT_FOUND };
     }
 
     return { success: true, value: tournaments };
@@ -38,7 +38,7 @@ export async function getTournamentWithId(
       .executeTakeFirst()
 
     if (!tournaments) {
-      return { success: false, error: "No tournaments found" };
+      return { success: false, error: TOURNAMENT_NOT_FOUND };
     }
 
     return { success: true, value: tournaments };

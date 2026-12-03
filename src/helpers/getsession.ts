@@ -1,9 +1,9 @@
-"use server";
+import "server-only";
 
 import { cookies } from "next/headers";
 import jwt, { JwtPayload, TokenExpiredError } from "jsonwebtoken";
 import { Result } from "@/types/result";
-import { UserAccountInfo } from "@/context/UserContext";
+import type { UserAccountInfo } from "@/context/UserContext";
 
 // NOTE:
 // jsonwebtoken docs https://www.npmjs.com/package/jsonwebtoken

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { QRAuditLog as QRAuditLogType } from "@/database/getQRAuditLogs";
+import type { QRAuditLog as QRAuditLogType } from "@/database/getQRAuditLogs";
 
 export default function QRAuditLog() {
   const t = useTranslations("Admin.qrAudit");

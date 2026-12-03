@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useTournamentContext } from "@/context/TournamentContext";
 import { TrashIcon } from "@heroicons/react/24/outline";
 import Button from "@/components/Button";
-import { RoundType } from "@/database/getRounds";
+import type { RoundType } from "@/database/getRounds";
 
 interface RoundManagementProps {
   closeModal: () => void;

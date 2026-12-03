@@ -1,5 +1,4 @@
-"use server";
-
+import "server-only";
 import { db } from "./database";
 import { Result } from "@/types/result";
 import type { Selectable } from "kysely";

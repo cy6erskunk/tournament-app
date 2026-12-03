@@ -13,7 +13,7 @@ import { useTournamentContext } from "@/context/TournamentContext";
 import { useUserContext } from "@/context/UserContext";
 import { ChevronLeftIcon } from "@heroicons/react/24/outline";
 import Button from "@/components/Button";
-import { getPlayer } from "@/database/getPlayers";
+import { getPlayer } from "@/actions/players";
 
 const TournamentButtons = () => {
   const t = useTranslations("Tournament.Buttons");

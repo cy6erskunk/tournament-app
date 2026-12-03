@@ -105,7 +105,7 @@ sequenceDiagram
     Note over Browser,TC: Context mounts (client-side)
 
     SC->>TC: Fetch players, pools, rounds
-    TC->>DB: GET /api/tournament/5/players + pools + rounds
+    TC->>DB: Server Actions: getTournamentPlayers, getPools, getRounds (access-checked)
     DB-->>TC: data
 
     opt RR only — no pools exist

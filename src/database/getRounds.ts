@@ -1,5 +1,4 @@
-"use server";
-
+import "server-only";
 import { db } from "./database";
 import { sql } from "kysely";
 import { Result } from "@/types/result";

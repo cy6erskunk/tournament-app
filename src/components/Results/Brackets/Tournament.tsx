@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Rounds from "./Rounds";
 import RoundNav from "@/components/rounds";
 import { jsonParser } from "@/helpers/jsonParser";
-import { getTournamentsForSeeding } from "@/database/getTournament";
+import { getTournamentsForSeeding } from "@/actions/tournaments";
 import { useTranslations } from "next-intl";
 import { useUserContext } from "@/context/UserContext";
 import type { TournamentPlayersCount } from "@/types/TournamentPlayersCount";

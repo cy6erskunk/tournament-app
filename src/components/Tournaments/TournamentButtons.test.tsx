@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 // Mock getPlayer database function
-vi.mock("@/database/getPlayers", () => ({
+vi.mock("@/actions/players", () => ({
   getPlayer: vi.fn().mockResolvedValue({ success: true, value: [] }),
 }));
 

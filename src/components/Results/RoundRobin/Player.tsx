@@ -1,6 +1,6 @@
 import { PlusCircleIcon, TrashIcon } from "@heroicons/react/24/outline";
 import type { Player } from "@/types/Player";
-import { removeTournamentPlayer } from "@/database/removeTournamentPlayer";
+import { removeTournamentPlayer } from "@/actions/tournaments";
 import { useTournamentContext } from "@/context/TournamentContext";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
