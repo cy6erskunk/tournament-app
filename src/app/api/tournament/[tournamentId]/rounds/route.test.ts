@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET } from "./route";
 import { getRounds } from "@/database/getRounds";
 import { requireTournamentAccess } from "@/helpers/authorization";
+import { TOURNAMENT_NOT_FOUND, UNAUTHORIZED } from "@/helpers/actionErrors";
 
 vi.mock("@/database/getRounds", () => ({
   getRounds: vi.fn(),
@@ -48,7 +49,7 @@ describe("GET /api/tournament/[tournamentId]/rounds", () => {
   it("returns 403 without access to the tournament", async () => {
     vi.mocked(requireTournamentAccess).mockResolvedValue({
       success: false,
-      error: "Unauthorized",
+      error: UNAUTHORIZED,
     });
 
     const response = await GET(request(), makeParams("7"));
@@ -60,7 +61,7 @@ describe("GET /api/tournament/[tournamentId]/rounds", () => {
   it("returns 404 when a logged-in user asks for a missing tournament", async () => {
     vi.mocked(requireTournamentAccess).mockResolvedValue({
       success: false,
-      error: "No tournaments found",
+      error: TOURNAMENT_NOT_FOUND,
     });
 
     const response = await GET(request(), makeParams("7"));

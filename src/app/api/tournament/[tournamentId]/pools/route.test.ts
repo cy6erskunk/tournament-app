@@ -3,6 +3,7 @@ import { GET, POST, DELETE } from "./route";
 import { getPools, createPool, deletePool } from "@/database/getPools";
 import { getSession } from "@/helpers/getsession";
 import { requireTournamentAccess } from "@/helpers/authorization";
+import { TOURNAMENT_NOT_FOUND, UNAUTHORIZED } from "@/helpers/actionErrors";
 
 vi.mock("@/database/getPools", () => ({
   getPools: vi.fn(),
@@ -95,7 +96,7 @@ describe("GET /api/tournament/[tournamentId]/pools", () => {
   it("should return 403 without access to the tournament", async () => {
     vi.mocked(requireTournamentAccess).mockResolvedValue({
       success: false,
-      error: "Unauthorized",
+      error: UNAUTHORIZED,
     });
 
     const response = await GET(makeRequest("GET"), {
@@ -110,7 +111,7 @@ describe("GET /api/tournament/[tournamentId]/pools", () => {
   it("should return 404 when a logged-in user asks for a missing tournament", async () => {
     vi.mocked(requireTournamentAccess).mockResolvedValue({
       success: false,
-      error: "No tournaments found",
+      error: TOURNAMENT_NOT_FOUND,
     });
 
     const response = await GET(makeRequest("GET"), {

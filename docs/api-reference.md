@@ -297,7 +297,9 @@ Delete a match.
 
 Get all pools for a tournament.
 
-**Auth**: Optional for tournaments with public results; otherwise requires a logged-in user (`403` without access, `404` if a logged-in user asks for a missing tournament)
+**Auth**: Optional for tournaments with public results; otherwise requires a logged-in user.
+
+**Errors**: `400` malformed tournament id (only plain positive integers are accepted) · `403` no access (anonymous callers get this for private and missing tournaments alike) · `404` a logged-in user asked for a missing tournament · `500` the lookup failed
 
 **Response** `200`:
 ```json
@@ -372,7 +374,9 @@ Assign a player to a pool. Use `poolId=0` to unassign.
 
 Get all rounds for a tournament, ordered by `round_order`.
 
-**Auth**: Optional for tournaments with public results; otherwise requires a logged-in user (`403` without access, `404` if a logged-in user asks for a missing tournament)
+**Auth**: Optional for tournaments with public results; otherwise requires a logged-in user.
+
+**Errors**: `400` malformed tournament id (only plain positive integers are accepted) · `403` no access (anonymous callers get this for private and missing tournaments alike) · `404` a logged-in user asked for a missing tournament · `500` the lookup failed
 
 **Response** `200`:
 ```json

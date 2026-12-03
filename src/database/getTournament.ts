@@ -84,7 +84,7 @@ export async function getRecentTournaments(getOffset: number): Promise<
       .execute();
 
     if (!tournaments.length) {
-      return { success: false, error: TOURNAMENT_NOT_FOUND };
+      return { success: false, error: "No tournaments found" };
     }
 
     return { success: true, value: tournaments };
@@ -118,7 +118,7 @@ export async function getTournamentsForSeeding(): Promise<
       .execute();
 
     if (!tournaments.length) {
-      return { success: false, error: TOURNAMENT_NOT_FOUND };
+      return { success: false, error: "No tournaments found" };
     }
 
     return { success: true, value: tournaments as TournamentPlayersCount[] };

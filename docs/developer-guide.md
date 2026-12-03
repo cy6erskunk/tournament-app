@@ -651,7 +651,7 @@ export async function removeTournamentPlayer(id: number, playerName: string) {
 }
 ```
 
-`src/actions/` is the only place with `"use server"`. `src/database/` modules are marked `import "server-only"` (except `database.ts`, which the plain-Node migration scripts import): client components may only `import type` from them.
+`src/actions/` is the only place with `"use server"`. `src/database/` modules are marked `import "server-only"` (except `database.ts`, `migrator.ts` and `migrate-down.ts`, which run under plain Node for migrations): client components may only `import type` from them.
 
 **Pages**: The admin layout (`src/app/[locale]/admin/layout.tsx`) performs a server-side role check and redirects non-admins.
 

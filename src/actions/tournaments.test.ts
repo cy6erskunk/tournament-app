@@ -18,6 +18,7 @@ import * as roundsDb from "@/database/getRounds";
 import * as addTournamentDb from "@/database/addTournament";
 import * as removePlayerDb from "@/database/removeTournamentPlayer";
 import * as playersDb from "@/database/getPlayers";
+import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 
 vi.mock("@/helpers/getsession", () => ({ getSession: vi.fn() }));
 vi.mock("@/database/getTournament", () => ({
@@ -115,7 +116,7 @@ describe("tournament read actions", () => {
     anonymous();
     vi.mocked(tournamentsDb.getTournamentWithId).mockResolvedValue({
       success: false,
-      error: "No tournaments found",
+      error: TOURNAMENT_NOT_FOUND,
     });
     expect(await getTournamentWithId(999)).toEqual(UNAUTHORIZED);
 
@@ -129,7 +130,7 @@ describe("tournament read actions", () => {
 
   it("returns the lookup error to logged-in users when a tournament is missing", async () => {
     loggedInAs("user");
-    const missing = { success: false as const, error: "No tournaments found" };
+    const missing = { success: false as const, error: TOURNAMENT_NOT_FOUND };
     vi.mocked(tournamentsDb.getTournamentWithId).mockResolvedValue(missing);
 
     expect(await getTournamentWithId(ID)).toEqual(missing);
