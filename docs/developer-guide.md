@@ -349,13 +349,14 @@ import { getSession } from "@/helpers/getsession";
 
 export async function POST(req: NextRequest) {
   // 1. Authentication
+  // getSession() returns a Result, which is always truthy: check .success
   const session = await getSession();
-  if (!session) {
+  if (!session.success) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   // 2. Authorization (for admin-only routes)
-  if (session.role !== "admin") {
+  if (session.value.role !== "admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -602,31 +603,46 @@ src/languages/
 
 ### Session Helper
 
+`getSession()` (`src/helpers/getsession.ts`, server-only) verifies the `token` JWT cookie and returns a `Result`:
+
 ```typescript
-// src/helpers/getsession.ts
-import { cookies } from "next/headers";
-import jwt from "jsonwebtoken";
+import { getSession } from "@/helpers/getsession";
 
-export async function getSession() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-
-  if (!token) return null;
-
-  try {
-    return jwt.verify(token, process.env.JWT_SECRET!) as {
-      name: string;
-      role: string;
-    };
-  } catch {
-    return null;
-  }
+const session = await getSession();
+// Result<UserAccountInfo, string>: always an object, so never check `if (!session)`
+if (!session.success) {
+  // not logged in, expired, or invalid token
+}
+if (session.success && session.value.role === "admin") {
+  // admin
 }
 ```
+
+For Server Actions, use the guards in `src/helpers/authorization.ts` instead (see below).
 
 ### Protecting Routes
 
 **API routes**: Check session at the top of each handler.
+
+**Server Actions** (`src/actions/`): Every exported function in a `"use server"` file is a public HTTP endpoint, even if only admin UI calls it. Each action must:
+
+1. Validate its arguments with zod (they come from an untrusted client)
+2. Check access with `requireSession()`, `requireAdmin()` or `requireTournamentAccess(id)` from `src/helpers/authorization.ts`
+3. Only then call the database layer
+
+```typescript
+"use server";
+
+export async function removeTournamentPlayer(id: number, playerName: string) {
+  const input = removePlayerArgs.safeParse([id, playerName]);
+  if (!input.success) return { success: false as const, error: INVALID_INPUT };
+  const session = await requireAdmin();
+  if (!session.success) return session;
+  return db.removeTournamentPlayer(...input.data);
+}
+```
+
+`src/actions/` is the only place with `"use server"`. `src/database/` modules are `server-only`: client components may only `import type` from them.
 
 **Pages**: The admin layout (`src/app/[locale]/admin/layout.tsx`) performs a server-side role check and redirects non-admins.
 

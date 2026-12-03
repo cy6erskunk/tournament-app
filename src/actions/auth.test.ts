@@ -60,6 +60,13 @@ describe("auth actions", () => {
     expect(cookieStore.delete).toHaveBeenCalledWith("token");
   });
 
+  it("removeAuthCookie ignores a cookie name sent by the client", async () => {
+    await (removeAuthCookie as (name: string) => Promise<void>)("NEXT_LOCALE");
+
+    expect(cookieStore.delete).toHaveBeenCalledOnce();
+    expect(cookieStore.delete).toHaveBeenCalledWith("token");
+  });
+
   it("logout clears the auth cookie and redirects home", async () => {
     await logout();
 

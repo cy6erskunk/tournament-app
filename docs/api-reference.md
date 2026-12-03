@@ -297,7 +297,7 @@ Delete a match.
 
 Get all pools for a tournament.
 
-**Auth**: Optional
+**Auth**: Optional for tournaments with public results; otherwise requires a logged-in user (`403` without access, `404` if a logged-in user asks for a missing tournament)
 
 **Response** `200`:
 ```json
@@ -372,7 +372,7 @@ Assign a player to a pool. Use `poolId=0` to unassign.
 
 Get all rounds for a tournament, ordered by `round_order`.
 
-**Auth**: Optional
+**Auth**: Optional for tournaments with public results; otherwise requires a logged-in user (`403` without access, `404` if a logged-in user asks for a missing tournament)
 
 **Response** `200`:
 ```json

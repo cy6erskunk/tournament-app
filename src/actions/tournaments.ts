@@ -18,7 +18,8 @@ import {
   requireTournamentAccess,
 } from "@/helpers/authorization";
 
-const tournamentId = z.number().int().positive();
+// ids are Postgres int4
+const tournamentId = z.int32().positive();
 const invalid = { success: false as const, error: INVALID_INPUT };
 
 export async function getTournamentWithId(id: number) {

@@ -55,7 +55,9 @@ const tournament = (publicResults: boolean) =>
   ok({ id: ID, name: "Cup", public_results: publicResults }) as any;
 
 // Malformed values a client could send to a Server Action
-const badIds: unknown[] = ["7", 7.5, 0, -1, NaN, null, undefined, [7], { id: 7 }];
+const badIds: unknown[] = [
+  "7", 7.5, 0, -1, NaN, 2 ** 31, null, undefined, [7], { id: 7 },
+];
 
 describe("tournament read actions", () => {
   beforeEach(() => {

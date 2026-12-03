@@ -102,8 +102,9 @@ tournament-app/
 │   ├── context/                # React Context providers
 │   │   ├── TournamentContext.tsx
 │   │   └── UserContext.tsx
-│   ├── database/               # Database service layer
-│   ├── helpers/                # Utility functions
+│   ├── actions/                # Server Actions for client components (validated + auth-checked)
+│   ├── database/               # Database service layer (server-only, no auth checks)
+│   ├── helpers/                # Utility functions (incl. getsession, authorization)
 │   ├── languages/              # Translation files (fi, en, se, ee)
 │   └── types/                  # TypeScript type definitions
 ├── docker-compose.yaml         # Local PostgreSQL + Adminer
