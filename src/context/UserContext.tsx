@@ -2,7 +2,7 @@
 
 import { createContext, useEffect, useMemo, useState } from "react";
 import useContextWrapper from "./hooks/TournamentContextHook";
-import { getSession } from "@/helpers/getsession";
+import { getSession } from "@/actions/auth";
 
 // Source: https://medium.com/@nitinjha5121/mastering-react-context-with-typescript-a-comprehensive-tutorial-5bab5ef48a3b
 

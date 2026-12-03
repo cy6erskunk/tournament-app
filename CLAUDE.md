@@ -74,8 +74,8 @@ npm run db:codegen             # Regenerate TypeScript types from schema
 - `/src/app/api/admin/`: Admin API endpoints for user and device management
 - `/src/components/`: React components organized by feature (Leaderboards, Results, Tournaments)
 - `/src/components/Admin/`: Admin-specific components (UserManagement, DeviceManagement, Modals)
-- `/src/database/`: Database operation layer with individual service files. Plain server code: no `"use server"`, and no auth checks (callers must check)
-- `/src/actions/`: Server Actions (`"use server"`) for client components. Every action is a public HTTP endpoint, so each one must check access first via `src/helpers/authorization.ts` (`requireSession`, `requireAdmin`, `requireTournamentAccess`). Client components must import actions from here, never from `/src/database/`
+- `/src/database/`: Database operation layer with individual service files. Plain server code marked `import "server-only"` (except `database.ts`, which the plain-Node migration scripts import): no `"use server"`, and no auth checks (callers must check)
+- `/src/actions/`: the **only** Server Actions (`"use server"`) in the app, for client components. Every action is a public HTTP endpoint, so each one must validate its arguments (zod) and check access first via `src/helpers/authorization.ts` (`requireSession`, `requireAdmin`, `requireTournamentAccess`). Client components import actions from here; from `/src/database/` they may only `import type`
 - `/src/context/`: React Context for global state (TournamentContext, UserContext)
 - `/src/types/`: TypeScript definitions including auto-generated Kysely types and custom helper types
 - `/src/languages/`: Translation files for 4 supported languages

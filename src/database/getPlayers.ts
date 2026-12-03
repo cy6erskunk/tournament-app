@@ -1,3 +1,4 @@
+import "server-only";
 import { db } from "@/database/database";
 import { Result } from "@/types/result";
 

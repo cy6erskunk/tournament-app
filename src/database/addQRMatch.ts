@@ -1,3 +1,4 @@
+import "server-only";
 import { Result } from "@/types/result";
 
 interface QRMatchPending {

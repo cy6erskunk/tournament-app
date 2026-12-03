@@ -1,13 +1,13 @@
+import "server-only";
 import { getSession } from "@/helpers/getsession";
 import { getTournamentWithId } from "@/database/getTournament";
 import { Result } from "@/types/result";
 import Tournament from "@/types/Tournament";
 import type { UserAccountInfo } from "@/context/UserContext";
+import { UNAUTHORIZED } from "@/helpers/actionErrors";
 
 // Server-side access checks for Server Actions (src/actions). Not an action
 // module itself: these must never be callable from the client.
-
-export const UNAUTHORIZED = "Unauthorized";
 
 export async function requireSession(): Promise<
   Result<UserAccountInfo, string>
