@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 
-export async function removeCookie(name: string) {
-  (await cookies()).delete(name);
+// Server Action: only ever clears the auth cookie, never an arbitrary name
+export async function removeAuthCookie() {
+  (await cookies()).delete("token");
 }

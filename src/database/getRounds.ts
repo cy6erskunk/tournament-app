@@ -1,5 +1,3 @@
-"use server";
-
 import { db } from "./database";
 import { sql } from "kysely";
 import { Result } from "@/types/result";

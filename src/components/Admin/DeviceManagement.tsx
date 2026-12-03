@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { DeviceInfo } from "@/database/getDevices";
+import type { DeviceInfo } from "@/database/getDevices";
 import DeleteDeviceModal from "./DeleteDeviceModal";
 
 export default function DeviceManagement() {

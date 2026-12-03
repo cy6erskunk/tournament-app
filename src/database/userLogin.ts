@@ -1,4 +1,3 @@
-"use server";
 import { Result } from "@/types/result";
 import { db } from "./database";
 import { addCookie } from "@/helpers/addcookie";

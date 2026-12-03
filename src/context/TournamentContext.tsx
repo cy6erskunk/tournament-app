@@ -3,10 +3,14 @@
 import { Player } from "@/types/Player";
 import { createContext, useEffect, useMemo, useState } from "react";
 import useContextWrapper from "./hooks/TournamentContextHook";
-import { getTournamentWithId } from "@/database/getTournament";
-import { getTournamentPlayers } from "@/database/getTournamentPlayers";
-import { getPools, PoolRow } from "@/database/getPools";
-import { getRounds, RoundRow } from "@/database/getRounds";
+import {
+  getTournamentWithId,
+  getTournamentPlayers,
+  getPools,
+  getRounds,
+} from "@/actions/tournaments";
+import type { PoolRow } from "@/database/getPools";
+import type { RoundRow } from "@/database/getRounds";
 import { useParams } from "next/navigation";
 import Tournament from "@/types/Tournament";
 

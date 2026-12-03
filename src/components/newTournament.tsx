@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { createTournament, type RoundConfig } from "@/database/addTournament";
+import { createTournament } from "@/actions/tournaments";
+import type { RoundConfig } from "@/database/addTournament";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Button from "./Button";

@@ -1,5 +1,3 @@
-"use server";
-
 import { db } from "./database";
 import { Result } from "@/types/result";
 import { TournamentPlayers } from "../types/Kysely";

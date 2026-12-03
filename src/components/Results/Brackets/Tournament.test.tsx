@@ -6,7 +6,7 @@ import type { Player } from "@/types/Player";
 
 // ── Mock dependencies ───────────────────────────────────────────────────────
 
-vi.mock("@/database/getTournament", () => ({
+vi.mock("@/actions/tournaments", () => ({
   getTournamentsForSeeding: vi
     .fn()
     .mockResolvedValue({ success: true, value: [] }),

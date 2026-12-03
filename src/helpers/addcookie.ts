@@ -1,5 +1,3 @@
-"use server";
-
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
 import { Result } from "@/types/result";

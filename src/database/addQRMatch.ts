@@ -1,5 +1,3 @@
-"use server";
-
 import { Result } from "@/types/result";
 
 interface QRMatchPending {

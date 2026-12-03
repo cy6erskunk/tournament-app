@@ -1,5 +1,3 @@
-"use server";
-
 import { Result } from "@/types/result";
 import { db } from "./database";
 import { NewMatch } from "@/types/MatchTypes";

@@ -41,7 +41,10 @@ export default defineConfig(
   },
   {
     // Server actions must be async even when they don't await anything
-    files: ['src/database/**'],
+    files: [
+      'src/actions/**',
+      'src/helpers/{getsession,logout,removeCookie}.ts',
+    ],
     rules: {
       '@typescript-eslint/require-await': 'off',
     },

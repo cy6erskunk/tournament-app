@@ -1,11 +1,11 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { FormEvent, useEffect, useState } from "react";
-import { userLogin } from "../database/userLogin";
+import { userLogin } from "@/actions/auth";
 import { useRouter } from "next/navigation";
 import { useUserContext } from "@/context/UserContext";
 import { getSession } from "@/helpers/getsession";
-import { removeCookie } from "@/helpers/removeCookie";
+import { removeAuthCookie } from "@/helpers/removeCookie";
 import Button from "./Button";
 
 export default function Login() {
@@ -21,7 +21,7 @@ export default function Login() {
         router.push("/select");
         return;
       }
-      await removeCookie("token");
+      await removeAuthCookie();
     }
     checkSession().catch((error) => {
       console.error("Error checking session:", error);

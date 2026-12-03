@@ -1,4 +1,3 @@
-"use server";
 import { db } from "@/database/database";
 import { Result } from "@/types/result";
 
