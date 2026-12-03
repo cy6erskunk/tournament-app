@@ -2,4 +2,4 @@
 // src/helpers/authorization.ts, and the routes/actions that map them
 export const UNAUTHORIZED = "Unauthorized";
 export const INVALID_INPUT = "Invalid input";
-export const TOURNAMENT_NOT_FOUND = "No tournaments found";
+export const TOURNAMENT_NOT_FOUND = "Tournament not found";

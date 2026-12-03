@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { getTournamentWithId } from "./getTournament";
 import { db } from "./database";
 import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
@@ -20,6 +20,10 @@ describe("getTournamentWithId", () => {
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("returns the tournament with the requested id", async () => {
     const tournament = { id: 7, name: "Cup", public_results: false };
     const where = mockLookup(vi.fn().mockResolvedValue(tournament));
@@ -27,6 +31,7 @@ describe("getTournamentWithId", () => {
     const result = await getTournamentWithId(7);
 
     expect(result).toEqual({ success: true, value: tournament });
+    expect(db.selectFrom).toHaveBeenCalledWith("tournaments");
     expect(where).toHaveBeenCalledWith("id", "=", 7);
   });
 

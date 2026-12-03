@@ -11,9 +11,12 @@ vi.mock("@/actions/auth", () => ({
   userLogin: vi.fn(),
 }));
 
+// Stable instance, like Next's useRouter: a new object per render would
+// re-run login.tsx's session effect (which depends on router) on re-render
 const push = vi.fn();
+const router = { push };
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => router,
 }));
 
 const setUser = vi.fn();
@@ -34,20 +37,25 @@ describe("Login", () => {
     vi.mocked(removeAuthCookie).mockResolvedValue(undefined);
   });
 
-  // getSession() fails for expired tokens ("TokenExpiredError") and for tokens
-  // it can't verify, e.g. signed with a rotated JWT_SECRET
-  it.each(["TokenExpiredError", "Error getting session", "Error with role"])(
-    "clears a stale cookie (%s) and stays on the login form",
-    async (error) => {
-      vi.mocked(getSession).mockResolvedValue({ success: false, error });
+  // Every getSession() failure must leave the user on the login form: no
+  // cookie at all, an expired token, one it can't verify (e.g. signed with a
+  // rotated JWT_SECRET), or one with an unknown role
+  it.each([
+    "No cookie found",
+    'No cookie with name "token" found',
+    "TokenExpiredError",
+    "Error getting session",
+    "Error with role",
+  ])("clears the cookie (%s) and stays on the login form", async (error) => {
+    vi.mocked(getSession).mockResolvedValue({ success: false, error });
 
-      renderLogin();
+    renderLogin();
 
-      await waitFor(() => expect(removeAuthCookie).toHaveBeenCalledOnce());
-      expect(push).not.toHaveBeenCalled();
-      expect(screen.getByLabelText(messages.Login.name)).toBeTruthy();
-    },
-  );
+    await waitFor(() => expect(removeAuthCookie).toHaveBeenCalledOnce());
+    expect(push).not.toHaveBeenCalled();
+    const signIn = screen.getByRole("button", { name: messages.Login.submit });
+    expect((signIn as HTMLButtonElement).disabled).toBe(false);
+  });
 
   it("redirects to tournament selection with a valid session", async () => {
     vi.mocked(getSession).mockResolvedValue({
@@ -78,10 +86,13 @@ describe("Login", () => {
     fireEvent.change(screen.getByLabelText(messages.Login.password), {
       target: { value: "secret" },
     });
-    fireEvent.submit(screen.getByLabelText(messages.Login.name).closest("form")!);
+    // Click the real button, so a stuck disabled state would block the login
+    fireEvent.click(screen.getByRole("button", { name: messages.Login.submit }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/select"));
     expect(userLogin).toHaveBeenCalledWith("alice", "secret");
     expect(setUser).toHaveBeenCalledWith(user);
+    // The fresh session cookie must survive: no second clear after logging in
+    expect(removeAuthCookie).toHaveBeenCalledOnce();
   });
 });
