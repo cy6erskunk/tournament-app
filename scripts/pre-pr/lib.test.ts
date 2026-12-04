@@ -190,6 +190,20 @@ describe("pushTargets", () => {
 });
 
 describe("splitCommands", () => {
+  it.each([
+    ["git push origin feat 2>&1 | tail -5", [["git", "push", "origin", "feat"], ["tail", "-5"]]],
+    ["git push origin feat > /tmp/out 2>&1", [["git", "push", "origin", "feat"]]],
+    ["git push 2>&1|tail", [["git", "push"], ["tail"]]],
+    ["git push &> log", [["git", "push"]]],
+    ["git push origin feat >>log", [["git", "push", "origin", "feat"]]],
+    ["git push 2>/dev/null; echo ok", [["git", "push"], ["echo", "ok"]]],
+    ["echo a >&2; git push", [["echo", "a"], ["git", "push"]]],
+    ["cat < in && git push origin x", [["cat"], ["git", "push", "origin", "x"]]],
+    ['echo "a > b" 2', [["echo", "a > b", "2"]]],
+  ])("drops redirections and their targets in %j", (cmd, expected) => {
+    expect(splitCommands(cmd)).toEqual(expected);
+  });
+
   it("keeps quoted separators in their word and drops heredoc bodies", () => {
     expect(splitCommands(`a "b; \\" c" 'd && e' f`)).toEqual([["a", 'b; " c', "d && e", "f"]]);
     expect(splitCommands("cat <<EOF\nsecret\nEOF\nnext")).toEqual([["cat"], ["next"]]);

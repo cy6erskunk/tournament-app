@@ -127,6 +127,17 @@ describe("PreToolUse", () => {
     expect(runHook("PreToolUse", "gh pr create --head feat").code).toBe(0);
   });
 
+  it("ignores output redirections when checking a push", () => {
+    repo.commit("b.txt", "feature\n");
+    const cmds = ["git push -u origin feat 2>&1 | tail -5", "git push > /tmp/out 2>&1", "gh pr create --fill 2>&1"];
+    for (const cmd of cmds) expect(runHook("PreToolUse", cmd).code, cmd).toBe(2);
+    runCli(["skip", "--reason", "typo"]);
+    for (const cmd of cmds) {
+      const r = runHook("PreToolUse", cmd);
+      expect([r.code, r.stderr], cmd).toEqual([0, ""]);
+    }
+  });
+
   it("allows gh pr create once the change is reviewed", () => {
     repo.commit("b.txt", "feature\n");
     expect(runHook("PreToolUse", "gh pr create --fill").code).toBe(2);

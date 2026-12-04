@@ -115,6 +115,15 @@ checklists, scoped to the delta.
 > For each: what's wrong, evidence, a suggested fix. Don't pad the list: no
 > finding is a valid result.
 >
+> Calibrate severity to the realistic threat. For the review tooling itself
+> (the hook, markers, `/pre-pr`), that is Claude pushing unreviewed code **by
+> accident**, not a deliberate bypass: `/pre-pr --skip` is the explicit way
+> out, and the hook is not a security boundary. A gap in it is should-fix only
+> if a command Claude plausibly types hits it; command shapes that are already
+> wrong, or that only a deliberate bypass would use, are nits. Follow-up rounds
+> exist to check fixes, not to keep finding edge cases: when only nits remain,
+> the loop ends.
+>
 > Lessons from earlier reviews:
 > - zsh: build curl headers as arrays (`h=(-H "Cookie: token=$t")`, then `curl "${h[@]}"`); `${var:+-H "..."}` silently drops the header.
 > - When mutating by hand, confirm the edit hit the intended line (a pattern that matches an earlier occurrence gives a false "survived").

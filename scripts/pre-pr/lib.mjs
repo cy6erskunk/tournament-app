@@ -158,12 +158,17 @@ export function splitCommands(command) {
   const commands = [];
   let words = [];
   let word = null;
+  let target = false; // the next word is a redirection target, not an argument
   const endWord = () => {
-    if (word !== null) words.push(word);
+    if (word !== null) {
+      if (!target) words.push(word);
+      target = false;
+    }
     word = null;
   };
   const endCommand = () => {
     endWord();
+    target = false;
     if (words.length) commands.push(words);
     words = [];
   };
@@ -180,6 +185,15 @@ export function splitCommands(command) {
     } else if (c === "$" && src[i + 1] === "(") {
       endCommand();
       i++;
+    } else if (c === ">" || c === "<" || (c === "&" && src[i + 1] === ">")) {
+      // A redirection (2>&1, > out, &>> log, < in): drop the fd number
+      // written right before it, the operator and its target word.
+      if (word !== null && /^\d+$/.test(word)) word = null;
+      endWord();
+      let j = i + 1;
+      while (j < src.length && "<>&|".includes(src[j])) j++;
+      i = j - 1;
+      target = true;
     } else if (";&|()`\n".includes(c)) {
       endCommand();
     } else if (c === " " || c === "\t") {
