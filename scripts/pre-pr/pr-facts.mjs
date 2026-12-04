@@ -39,7 +39,7 @@ function tests() {
     passed: j.numPassedTests,
     failed: j.numFailedTests,
     total: j.numTotalTests,
-    files: j.numTotalTestSuites,
+    files: j.testResults.length,
   };
 }
 
@@ -136,7 +136,9 @@ const rows = [
     "Mutation score (changed files)",
     !facts.mutation
       ? "not run (npm run mutate)"
-      : `${formatScore(facts.mutation.score)}, ${facts.mutation.undetected} undetected, ${facts.mutation.files} files` +
+      : facts.mutation.files === 0
+        ? "no changed source files" + (facts.mutation.stale ? ` ⚠️ stale (from ${shortSha(facts.mutation.head)})` : "")
+        : `${formatScore(facts.mutation.score)}, ${facts.mutation.undetected} undetected, ${facts.mutation.files} files` +
         (facts.mutation.stale ? ` ⚠️ stale (from ${shortSha(facts.mutation.head)})` : ""),
   ],
 ];
