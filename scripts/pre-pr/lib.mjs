@@ -222,16 +222,48 @@ function joinDir(dir, next) {
   return dir && !path.isAbsolute(next) ? path.join(dir, next) : next;
 }
 
-// The git subcommand of a simple command, its arguments, and the directory
-// from `git -C` (relative to `dir`, the directory from an earlier `cd`).
-function gitSubcommand(words, dir) {
+// Command substitutions whose value the guard knows: the current branch
+// (pushed as HEAD) and the repo's top level (checked from the same repo).
+const KNOWN_EXPANSIONS = [
+  [/\$\(git (?:branch --show-current|rev-parse --abbrev-ref HEAD|symbolic-ref --short HEAD)\)/g, "HEAD"],
+  [/\$\(git rev-parse --show-toplevel\)/g, "."],
+];
+
+/**
+ * A word with the known command substitutions replaced, or null when it still
+ * holds a shell expansion (`$VAR`, `$(...)`, backticks) the guard can't
+ * evaluate. Quotes are already removed, so a `$` in single quotes counts too.
+ * @param {string} word
+ */
+export function expandWord(word) {
+  let out = word;
+  for (const [re, value] of KNOWN_EXPANSIONS) out = out.replace(re, value);
+  return /[$`]/.test(out) ? null : out;
+}
+
+/**
+ * @typedef {{ dir: string | null, unresolved?: string }} Where
+ * The directory a command runs in (null: the hook's cwd), or the word that
+ * names it through a shell expansion the guard can't evaluate.
+ */
+
+/** @returns {Where} */
+function changeDir(where, word) {
+  if (where.unresolved) return where;
+  const dir = expandWord(word);
+  return dir === null ? { dir: null, unresolved: word } : { dir: joinDir(where.dir, dir) };
+}
+
+// The git subcommand of a simple command, its arguments, and where it runs:
+// `git -C` relative to `where`, the directory from an earlier `cd`.
+function gitSubcommand(words, where) {
   if (path.basename(words[0]) !== "git") return null;
   let i = 1;
   while (i < words.length && words[i].startsWith("-")) {
-    if (words[i] === "-C") dir = joinDir(dir, words[i + 1]);
+    if (words[i] === "-C") where = changeDir(where, words[i + 1] ?? "");
     i += GIT_OPTS_WITH_VALUE.has(words[i]) ? 2 : 1;
   }
-  return i < words.length ? { sub: words[i], rest: words.slice(i + 1), dir } : null;
+  return i < words.length ? { sub: words[i], rest: words.slice(i + 1), where } : null;
 }
 
 // git push options that take a separate value.
@@ -242,7 +274,8 @@ const PUSH_OPTS_WITH_VALUE = new Set(["-o", "--push-option", "--repo", "--receiv
  * - { kind: "revs", revs }: the local revisions pushed (HEAD without refspecs)
  * - { kind: "delete" }: it only deletes remote branches
  * - { kind: "unknown", reason }: the pushed commits can't be told from the
- *   command line (--all, --mirror, --tags, a matching push `:`)
+ *   command line (--all, --mirror, --tags, a matching push `:`, a refspec
+ *   with a shell expansion other than the current branch)
  * @param {string[]} args
  */
 export function pushTargets(args) {
@@ -261,7 +294,11 @@ export function pushTargets(args) {
   if (deleteFlag) return { kind: "delete" };
   if (!refspecs.length) return { kind: "revs", revs: ["HEAD"] };
   const revs = [];
-  for (const spec of refspecs.map((r) => r.replace(/^\+/, ""))) {
+  for (const raw of refspecs) {
+    const spec = expandWord(raw.replace(/^\+/, ""));
+    if (spec === null) {
+      return { kind: "unknown", reason: `\`${raw}\` uses a shell expansion the guard can't evaluate` };
+    }
     if (spec === ":") return { kind: "unknown", reason: "`:` pushes every matching branch" };
     if (spec.startsWith(":")) continue; // deletes a remote branch
     revs.push(spec.split(":")[0]);
@@ -271,24 +308,24 @@ export function pushTargets(args) {
 
 /**
  * Finds the pushes, PR creations and commits in a Bash command, each with
- * the directory it runs in (from a preceding `cd` or `git -C`; null means the
- * hook's cwd). The directory from `cd` carries over to later commands of the
- * line, which is right for `cd x && git push`, the common shape.
+ * where it runs (from a preceding `cd` or `git -C`; dir null means the hook's
+ * cwd). The directory from `cd` carries over to later commands of the line,
+ * which is right for `cd x && git push`, the common shape.
  * @param {string} command
  */
 export function classifyCommand(command) {
-  /** @type {{ pushes: { dir: string | null, args: string[] }[], prCreates: { dir: string | null, rev: string }[], commits: { dir: string | null }[] }} */
+  /** @type {{ pushes: (Where & { args: string[] })[], prCreates: (Where & { rev: string })[], commits: Where[] }} */
   const result = { pushes: [], prCreates: [], commits: [] };
-  /** @type {string | null} */
-  let cwd = null;
+  /** @type {Where} */
+  let where = { dir: null };
   for (const words of simpleCommands(command)) {
     if (words[0] === "cd") {
-      cwd = joinDir(cwd, words[1] ?? "~");
+      where = changeDir(where, words[1] ?? "~");
       continue;
     }
-    const g = gitSubcommand(words, cwd);
-    if (g?.sub === "push") result.pushes.push({ dir: g.dir, args: g.rest });
-    if (g?.sub === "commit") result.commits.push({ dir: g.dir });
+    const g = gitSubcommand(words, where);
+    if (g?.sub === "push") result.pushes.push({ ...g.where, args: g.rest });
+    if (g?.sub === "commit") result.commits.push({ ...g.where });
     if (path.basename(words[0]) === "gh") {
       const args = words.slice(1).filter((a, i, arr) => {
         // drop "--repo x" / "-R x" so they can precede the subcommand
@@ -299,9 +336,14 @@ export function classifyCommand(command) {
       if (args[0] === "pr" && args[1] === "create") {
         const h = args.findIndex((a) => a === "--head" || a === "-H");
         const eq = args.find((a) => a.startsWith("--head="));
-        const head = h >= 0 ? args[h + 1] : eq?.slice("--head=".length);
+        const raw = h >= 0 ? args[h + 1] : eq?.slice("--head=".length);
+        const head = raw === undefined ? "HEAD" : expandWord(raw);
         // --head may be owner:branch for a fork
-        result.prCreates.push({ dir: cwd, rev: head ? head.split(":").pop() || "HEAD" : "HEAD" });
+        result.prCreates.push(
+          head === null
+            ? { dir: where.dir, unresolved: raw, rev: "HEAD" }
+            : { ...where, rev: head.split(":").pop() || "HEAD" },
+        );
       }
     }
   }

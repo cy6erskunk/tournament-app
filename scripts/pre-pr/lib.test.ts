@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import {
   classifyCommand,
   commentBody,
+  expandWord,
   formatMarker,
   markersForBranch,
   parseMarker,
@@ -48,6 +49,8 @@ describe("classifyCommand", () => {
     `git commit -m "Don't crash" && git push && echo 'done'`,
     `echo it\\'s && git push && echo 'x'`,
     `echo $'it\\'s' && git push`,
+    // a backslash doesn't escape inside single quotes
+    "echo 'C:\\' && git push",
   ])("detects a push in %j", (cmd) => {
     expect(pushes(cmd)).toHaveLength(1);
   });
@@ -76,6 +79,19 @@ describe("classifyCommand", () => {
     expect(pushes("cd /abs && cd ../other && git push")[0].dir).toBe("/other");
     expect(pushes("git push")[0].dir).toBeNull();
     expect(classifyCommand("cd x && git commit -m y").commits).toEqual([{ dir: "x" }]);
+  });
+
+  it("resolves the repo's top level and marks other expansions as unresolved", () => {
+    expect(pushes('cd "$(git rev-parse --show-toplevel)" && git push')[0]).toEqual({ dir: ".", args: [] });
+    expect(pushes('git -C "$(git rev-parse --show-toplevel)" push')[0].dir).toBe(".");
+    expect(pushes('cd "$X" && git push')[0]).toEqual({ dir: null, unresolved: "$X", args: [] });
+    expect(pushes('cd "$X" && cd sub && git push')[0].unresolved).toBe("$X");
+    expect(pushes("git -C $DIR push")[0].unresolved).toBe("$DIR");
+    expect(classifyCommand('cd "$X" && git commit -m y').commits).toEqual([{ dir: null, unresolved: "$X" }]);
+    expect(classifyCommand('gh pr create --head "$(git branch --show-current)"').prCreates).toEqual([
+      { dir: null, rev: "HEAD" },
+    ]);
+    expect(classifyCommand('gh pr create --head "$B"').prCreates).toEqual([{ dir: null, unresolved: "$B", rev: "HEAD" }]);
   });
 
   it.each([
@@ -113,6 +129,27 @@ describe("classifyCommand", () => {
   });
 });
 
+describe("expandWord", () => {
+  it.each([
+    ["feat", "feat"],
+    ["$(git branch --show-current)", "HEAD"],
+    ["$(git rev-parse --abbrev-ref HEAD)", "HEAD"],
+    ["$(git symbolic-ref --short HEAD)", "HEAD"],
+    ["$(git branch --show-current):main", "HEAD:main"],
+    ["$(git rev-parse --show-toplevel)", "."],
+    ["$(git rev-parse --show-toplevel)/sub", "./sub"],
+  ])("%j -> %j", (word, expected) => {
+    expect(expandWord(word)).toBe(expected);
+  });
+
+  it.each(["$BRANCH", "${B}", "$(pwd)", "`git branch --show-current`", "$(git branch --show-current)$X"])(
+    "can't evaluate %j",
+    (word) => {
+      expect(expandWord(word)).toBeNull();
+    },
+  );
+});
+
 describe("pushTargets", () => {
   it.each([
     [[], ["HEAD"]],
@@ -124,6 +161,8 @@ describe("pushTargets", () => {
     [["origin", "main", ":old"], ["main"]],
     [["-o", "ci.skip", "origin", "feat"], ["feat"]],
     [["--repo", "origin", "feat"], ["HEAD"]],
+    [["-u", "origin", "$(git branch --show-current)"], ["HEAD"]],
+    [["origin", "+$(git branch --show-current):main"], ["HEAD"]],
   ])("%j pushes %j", (args, revs) => {
     expect(pushTargets(args)).toEqual({ kind: "revs", revs });
   });
@@ -135,7 +174,14 @@ describe("pushTargets", () => {
     },
   );
 
-  it.each([[["origin", ":"]], [["--all", "origin"]], [["--mirror"]], [["origin", "--tags"]], [["--branches"]]])(
+  it.each([
+    [["origin", ":"]],
+    [["--all", "origin"]],
+    [["--mirror"]],
+    [["origin", "--tags"]],
+    [["--branches"]],
+    [["origin", "$BRANCH"]],
+  ])(
     "%j can't be resolved to branches",
     (args) => {
       expect(pushTargets(args).kind).toBe("unknown");

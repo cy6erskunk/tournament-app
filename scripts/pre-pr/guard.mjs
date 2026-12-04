@@ -5,7 +5,7 @@
 // PostToolUse(Bash): after `git commit`, says the change is unreviewed; after
 //   `gh pr create`, asks for the review comment to be posted.
 import path from "node:path";
-import { classifyCommand, markersForBranch, pushTargets, readMarker, reviewState, shortSha } from "./lib.mjs";
+import { baseRef, classifyCommand, markersForBranch, pushTargets, readMarker, reviewState, shortSha } from "./lib.mjs";
 
 const CLI = "node scripts/pre-pr/cli.mjs";
 const HOW =
@@ -30,10 +30,9 @@ function check(repo, rev, what, reminders) {
   try {
     state = reviewState(repo, rev);
   } catch (err) {
-    return (
-      `pre-pr guard: ${what} blocked: could not compute the review key for ${rev} in ${repo} ` +
-      `(${firstLine(err)}). If the base ref is missing, run git fetch origin.`
-    );
+    const reason = firstLine(err);
+    const hint = reason.includes(baseRef()) ? ` If the base ref is missing, run git fetch origin.` : "";
+    return `pre-pr guard: ${what} blocked: could not compute the review key for ${rev} in ${repo} (${reason}).${hint}`;
   }
   if (!state.key) return null; // the branch has no changes of its own
 
@@ -61,10 +60,21 @@ function check(repo, rev, what, reminders) {
   );
 }
 
+function unresolvedDir(what, word) {
+  return (
+    `pre-pr guard: ${what} blocked: \`${word}\` uses a shell expansion the guard can't evaluate, ` +
+    `so it can't tell which repo the command runs in. Use a literal path.`
+  );
+}
+
 function preToolUse(cwd, cmd) {
   const problems = [];
   const reminders = [];
   for (const push of cmd.pushes) {
+    if (push.unresolved) {
+      problems.push(unresolvedDir("`git push`", push.unresolved));
+      continue;
+    }
     const repo = path.resolve(cwd, push.dir ?? ".");
     const target = pushTargets(push.args);
     if (target.kind === "delete") continue;
@@ -81,6 +91,13 @@ function preToolUse(cwd, cmd) {
     }
   }
   for (const pr of cmd.prCreates) {
+    if (pr.unresolved) {
+      problems.push(
+        `pre-pr guard: \`gh pr create\` blocked: \`${pr.unresolved}\` uses a shell expansion the guard ` +
+          `can't evaluate. Use a literal path or branch name.`,
+      );
+      continue;
+    }
     const problem = check(path.resolve(cwd, pr.dir ?? "."), pr.rev, "`gh pr create`", reminders);
     if (problem) problems.push(problem);
   }
@@ -91,6 +108,7 @@ function preToolUse(cwd, cmd) {
 function postToolUse(cwd, cmd) {
   const notes = [];
   for (const commit of cmd.commits) {
+    if (commit.unresolved) continue; // PreToolUse will report it at push time
     try {
       const state = reviewState(path.resolve(cwd, commit.dir ?? "."));
       if (state.key && !readMarker(path.resolve(cwd, commit.dir ?? "."), state.key)) {

@@ -118,11 +118,48 @@ describe("PreToolUse", () => {
     const unknown = runHook("PreToolUse", "git push origin no-such-branch");
     expect(unknown.code).toBe(2);
     expect(unknown.stderr).toContain("could not compute the review key for no-such-branch");
+    expect(unknown.stderr).not.toContain("git fetch origin");
 
     repo.run("switch", "-q", "feat");
     expect(runCli(["skip", "--reason", "typo"]).code).toBe(0);
     repo.run("switch", "-q", "main");
     expect(runHook("PreToolUse", "git push origin feat").code).toBe(0);
+    expect(runHook("PreToolUse", "gh pr create --head feat").code).toBe(0);
+  });
+
+  it("allows gh pr create once the change is reviewed", () => {
+    repo.commit("b.txt", "feature\n");
+    expect(runHook("PreToolUse", "gh pr create --fill").code).toBe(2);
+    runCli(["skip", "--reason", "typo"]);
+    const r = runHook("PreToolUse", "gh pr create --fill");
+    expect([r.code, r.stderr]).toEqual([0, ""]);
+  });
+
+  it("resolves the current branch and top level in common substitutions", () => {
+    repo.commit("b.txt", "feature\n");
+    const cmds = [
+      'git push -u origin "$(git branch --show-current)"',
+      'cd "$(git rev-parse --show-toplevel)" && git push',
+      'gh pr create --head "$(git branch --show-current)"',
+    ];
+    for (const cmd of cmds) expect(runHook("PreToolUse", cmd).code, cmd).toBe(2);
+    runCli(["skip", "--reason", "typo"]);
+    for (const cmd of cmds) expect(runHook("PreToolUse", cmd).code, cmd).toBe(0);
+  });
+
+  it("blocks other shell expansions with an explanation, even when reviewed", () => {
+    repo.commit("b.txt", "feature\n");
+    runCli(["skip", "--reason", "typo"]);
+    for (const [cmd, word] of [
+      ['git push origin "$BRANCH"', "$BRANCH"],
+      ['cd "$REPO" && git push', "$REPO"],
+      ['gh pr create --head "$B"', "$B"],
+    ]) {
+      const r = runHook("PreToolUse", cmd);
+      expect(r.code, cmd).toBe(2);
+      expect(r.stderr).toContain(`\`${word}\` uses a shell expansion the guard can't evaluate`);
+    }
+    expect(runHook("PostToolUse", 'cd "$REPO" && git commit -m x').stdout).toBe("");
   });
 
   describe("with another repo", () => {
