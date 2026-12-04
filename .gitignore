@@ -35,3 +35,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# claude code: personal settings and local /pre-pr review markers
+.claude/settings.local.json
+.claude/reviews/
+
+# stryker mutation testing
+/reports/mutation/
+.stryker-tmp/

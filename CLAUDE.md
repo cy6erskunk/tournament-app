@@ -35,6 +35,8 @@ npm run lint         # Run ESLint (Next.js 16+: uses 'eslint' directly, not 'nex
 npm run lint:fix     # Run ESLint with auto-fix
 npm run build        # Build for production (runs migrations via postbuild)
 npm run prod         # Run tests + build + start production server
+npm run pr-facts     # Numbers for PR descriptions (tests, lint vs main, build, ...)
+npm run mutate       # Stryker mutation testing on changed files
 npm run start        # Start production server
 ```
 
@@ -281,6 +283,26 @@ The admin panel provides centralized management for users, devices, and audit lo
 - Database service functions have comprehensive unit tests (getUsers, createUser, deleteUser, getDevices, createDevice, deleteDevice)
 - Tests use Vitest with mocked database connections
 - Located in `/src/database/*.test.ts` files
+
+## Pre-PR Adversarial Review (`/pre-pr`)
+
+Claude Code sessions in this repo must have every change reviewed before it leaves the machine. Shared config is committed under `.claude/` (personal overrides go in the gitignored `.claude/settings.local.json`).
+
+- **Hook** (`.claude/settings.json` → `.claude/hooks/pre-pr-guard.mjs`): blocks `git push` (any branch; deletions excepted) and `gh pr create` unless the branch's current diff has a review marker. After `git commit` it notes the change is unreviewed; after `gh pr create` it asks for the review comment to be posted. It only constrains Claude Code sessions and is not a security boundary.
+- **Markers** (`.claude/reviews/<key>.md`, gitignored, shared by worktrees): the key is `git patch-id --stable` of `git diff $(git merge-base origin/main HEAD) HEAD`, so a clean rebase keeps it (the hook allows the push and reminds you to re-run tests on the new base), while a new commit or a conflict resolution that changes the diff needs a new review. `log.tsv` in the same directory logs every review and skip.
+- **Skill** (`.claude/skills/pre-pr/SKILL.md`): runs Stryker and `pr-facts` in a fresh worktree, then spawns reviewers (initial round: four parallel lenses — security, tests, runtime, docs & claims — plus a verification pass; follow-ups: one reviewer on the delta). Reviewers are read-only and must back every finding with evidence. The skill records the verdict and posts it to the PR as a collapsed comment. It never fixes findings.
+- **Stopping rule**: "recommended to merge" (no blocker/should-fix) ends the loop and remaining nits go into one follow-up issue; "changes required" means fix only blockers and should-fix items, then review the delta.
+- **Skipping**: only for trivial changes and only when the user asks: `/pre-pr --skip "<reason>"`. The skip is logged and posted to the PR.
+- **Never** write marker files by hand or work around the hook.
+
+```bash
+node scripts/pre-pr/cli.mjs status   # key, review state, delta since the last review
+npm run mutate                       # Stryker on src files changed vs origin/main (or: npm run mutate -- <files>)
+npm run mutate:all                   # Stryker on all of src
+npm run pr-facts                     # tests, typecheck, lint vs main, build, Server Action count, mutation score
+```
+
+PR descriptions and review comments paste `npm run pr-facts` output verbatim instead of typing numbers by hand.
 
 ## Build Process
 

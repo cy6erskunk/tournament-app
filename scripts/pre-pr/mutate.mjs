@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Runs Stryker on the source files changed since the base ref (committed
+// and uncommitted), or on the files given as arguments, then lists the
+// mutants no test caught.
+//
+//   npm run mutate                    # changed src files vs origin/main
+//   npm run mutate -- src/foo.ts ...  # explicit files
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { git, reviewState } from "./lib.mjs";
+import { formatScore, isMutable, META_FILE, readJson, REPORT_DIR, REPORT_FILE, summarizeReport } from "./mutation.mjs";
+
+const cwd = process.cwd();
+
+const state = reviewState(cwd);
+const explicit = process.argv.slice(2);
+const files = (
+  explicit.length
+    ? explicit
+    : git(["diff", "--name-only", "--diff-filter=AMR", state.base], cwd).split("\n")
+)
+  .filter(Boolean)
+  .filter(isMutable)
+  .filter((f) => fs.existsSync(f));
+
+fs.mkdirSync(REPORT_DIR, { recursive: true });
+const meta = {
+  key: state.key,
+  head: state.head,
+  dirty: git(["status", "--porcelain"], cwd) !== "",
+  files,
+  date: new Date().toISOString(),
+};
+
+if (!files.length) {
+  fs.rmSync(REPORT_FILE, { force: true });
+  fs.writeFileSync(META_FILE, JSON.stringify(meta, null, 2));
+  console.log("No changed source files to mutate.");
+  process.exit(0);
+}
+
+console.log(`Mutating ${files.length} file(s):\n  ${files.join("\n  ")}`);
+const run = spawnSync("npx", ["stryker", "run", "--mutate", files.join(",")], {
+  cwd,
+  stdio: "inherit",
+});
+if (run.status !== 0) {
+  console.error(`stryker exited with ${run.status}`);
+  process.exit(run.status ?? 1);
+}
+fs.writeFileSync(META_FILE, JSON.stringify(meta, null, 2));
+
+const summary = summarizeReport(readJson(REPORT_FILE));
+console.log(`\nMutation score for changed files: ${formatScore(summary.score)}`);
+if (summary.survivors.length) {
+  console.log(`Undetected mutants (${summary.survivors.length}):`);
+  for (const s of summary.survivors) {
+    console.log(`  ${s.file}:${s.line}:${s.column} ${s.status} ${s.mutator} -> ${s.replacement}`);
+  }
+}
