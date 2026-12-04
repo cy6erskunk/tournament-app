@@ -6,15 +6,33 @@ export const REPORT_DIR = "reports/mutation";
 export const REPORT_FILE = path.join(REPORT_DIR, "mutation.json");
 export const META_FILE = path.join(REPORT_DIR, "meta.json");
 
-// Files Stryker should mutate: source, not tests, types or translations.
+// Files Stryker should mutate: app source, and the tooling in scripts/ and
+// .claude/hooks/. Not tests, test helpers (__tests__/), types or translations.
 export function isMutable(file) {
-  return (
-    /^src\/.*\.tsx?$/.test(file) &&
-    !/\.test\.tsx?$/.test(file) &&
-    !/\.d\.ts$/.test(file) &&
-    !file.startsWith("src/types/") &&
-    !file.startsWith("src/languages/")
-  );
+  if (/\.test\.[cm]?[jt]sx?$/.test(file) || /\.d\.ts$/.test(file) || file.includes("/__tests__/")) {
+    return false;
+  }
+  if (/^src\/.*\.tsx?$/.test(file)) {
+    return !file.startsWith("src/types/") && !file.startsWith("src/languages/");
+  }
+  return /^scripts\/.*\.(mjs|ts)$/.test(file) || /^\.claude\/hooks\/.*\.mjs$/.test(file);
+}
+
+/**
+ * The files to mutate. Explicit paths that don't exist or can't be mutated
+ * are errors (`rejected`), so a typo doesn't pass for "nothing to mutate";
+ * changed files that aren't mutable are listed in `skipped`.
+ * @param {{ explicit: string[], changed: string[], exists: (file: string) => boolean }} input
+ */
+export function selectFiles({ explicit, changed, exists }) {
+  if (explicit.length) {
+    const rejected = explicit
+      .map((file) => ({ file, reason: !exists(file) ? "no such file" : !isMutable(file) ? "not a mutable source file" : null }))
+      .filter((r) => r.reason !== null);
+    return { files: explicit.filter((f) => exists(f) && isMutable(f)), rejected, skipped: [] };
+  }
+  const files = changed.filter((f) => exists(f) && isMutable(f));
+  return { files, rejected: [], skipped: changed.filter((f) => !files.includes(f)) };
 }
 
 const DETECTED = new Set(["Killed", "Timeout"]);

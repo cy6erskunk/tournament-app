@@ -3,9 +3,8 @@
 // Plain ESM with no dependencies, because the hook runs on every Bash call.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-
-export const VERDICTS = ["merge", "changes-required", "skipped"];
 
 export function baseRef() {
   return process.env.PRE_PR_BASE || "origin/main";
@@ -21,15 +20,22 @@ export function git(args, cwd, input) {
   }).trimEnd();
 }
 
-// The key identifies the branch's own changes, not its commits: a clean
-// rebase keeps it, while a new commit or a conflict resolution that changes
-// the diff produces a new one. Returns key null when the branch has no diff.
-export function reviewState(cwd) {
+// The key identifies the branch's own changes, not its commits, so a clean
+// rebase usually keeps it. A new commit or a conflict resolution that changes
+// the diff produces a new one, and so does upstream changing lines within the
+// diff's context (3 lines) of the branch's hunks: that only costs an extra
+// review. Returns key null when the branch has no diff.
+// `rev` is the revision under review: HEAD, or a branch being pushed.
+export function reviewState(cwd, rev = "HEAD") {
   const ref = baseRef();
-  const base = git(["merge-base", ref, "HEAD"], cwd);
-  const head = git(["rev-parse", "HEAD"], cwd);
-  const baseTip = git(["rev-parse", ref], cwd);
-  const branch = git(["rev-parse", "--abbrev-ref", "HEAD"], cwd);
+  if (rev.startsWith("-")) throw new Error(`not a revision: ${rev}`);
+  // one rev-parse for all three: git spawns add up in the hook and in tests
+  const [head, baseTip, current] = git(
+    ["rev-parse", `${rev}^{commit}`, `${ref}^{commit}`, "--abbrev-ref", "HEAD", "--"],
+    cwd,
+  ).split("\n");
+  const base = git(["merge-base", baseTip, head], cwd);
+  const branch = rev === "HEAD" ? current : rev.replace(/^refs\/heads\//, "");
   const diff = git(["diff", "--no-color", "--no-ext-diff", base, head], cwd);
   let key = null;
   if (diff) {
@@ -122,33 +128,79 @@ export function markersForBranch(cwd, branch) {
     .sort((a, b) => (b.fields.date ?? "").localeCompare(a.fields.date ?? ""));
 }
 
-// Remove quoted strings and heredoc bodies so that text such as a commit
-// message mentioning "git push" isn't mistaken for a command.
-export function stripQuoted(command) {
-  let out = command.replace(
-    /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g,
-    " ",
-  );
-  out = out.replace(/'[^']*'/g, "''");
-  out = out.replace(/"(?:[^"\\]|\\.)*"/g, '""');
-  return out;
+// Heredoc bodies are data (commit messages, PR bodies), not commands.
+function stripHeredocs(command) {
+  return command.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, " ");
 }
 
-// Splits on shell separators and returns the words of each simple command,
-// with leading env assignments and wrappers (env, command, sudo...) removed.
+// Reads a quoted string starting after its opening quote; returns the text
+// and the index of the closing quote. Backslash escapes apply when `escapes`.
+function readQuoted(src, from, quote, escapes) {
+  let text = "";
+  let i = from;
+  while (i < src.length && src[i] !== quote) {
+    if (escapes && src[i] === "\\" && i + 1 < src.length) {
+      text += src[i + 1];
+      i += 2;
+    } else {
+      text += src[i++];
+    }
+  }
+  return { text, end: i };
+}
+
+// Splits a command line into simple commands, each a list of words with
+// quotes removed. Scans left to right so that quotes nest the way the shell
+// reads them: a separator or apostrophe inside a quoted string stays part of
+// its word.
+export function splitCommands(command) {
+  const src = stripHeredocs(command);
+  const commands = [];
+  let words = [];
+  let word = null;
+  const endWord = () => {
+    if (word !== null) words.push(word);
+    word = null;
+  };
+  const endCommand = () => {
+    endWord();
+    if (words.length) commands.push(words);
+    words = [];
+  };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === "\\") {
+      word = (word ?? "") + (src[i + 1] === "\n" ? "" : (src[i + 1] ?? ""));
+      i++;
+    } else if (c === "'" || c === '"' || (c === "$" && src[i + 1] === "'")) {
+      const ansi = c === "$";
+      const q = readQuoted(src, i + (ansi ? 2 : 1), ansi ? "'" : c, c !== "'");
+      word = (word ?? "") + q.text;
+      i = q.end;
+    } else if (c === "$" && src[i + 1] === "(") {
+      endCommand();
+      i++;
+    } else if (";&|()`\n".includes(c)) {
+      endCommand();
+    } else if (c === " " || c === "\t") {
+      endWord();
+    } else {
+      word = (word ?? "") + c;
+    }
+  }
+  endCommand();
+  return commands;
+}
+
+const WRAPPERS = new Set(["env", "command", "exec", "sudo", "time", "nohup"]);
+
+// Simple commands with leading env assignments and wrappers removed.
 function simpleCommands(command) {
-  return stripQuoted(command)
-    .split(/&&|\|\||[;|&\n()`]|\$\(/)
-    .map((part) => {
-      const words = part.trim().split(/\s+/).filter(Boolean);
-      while (
-        words.length &&
-        (/^\w+=/.test(words[0]) ||
-          ["env", "command", "exec", "sudo", "time", "nohup"].includes(words[0]))
-      ) {
-        words.shift();
-      }
-      return words;
+  return splitCommands(command)
+    .map((words) => {
+      let i = 0;
+      while (i < words.length && (/^\w+=/.test(words[i]) || WRAPPERS.has(words[i]))) i++;
+      return words.slice(i);
     })
     .filter((w) => w.length);
 }
@@ -164,28 +216,79 @@ const GIT_OPTS_WITH_VALUE = new Set([
   "--config-env",
 ]);
 
-function gitSubcommand(words) {
+function joinDir(dir, next) {
+  if (!next) return dir;
+  if (next === "~" || next.startsWith("~/")) next = path.join(os.homedir(), next.slice(1));
+  return dir && !path.isAbsolute(next) ? path.join(dir, next) : next;
+}
+
+// The git subcommand of a simple command, its arguments, and the directory
+// from `git -C` (relative to `dir`, the directory from an earlier `cd`).
+function gitSubcommand(words, dir) {
   if (path.basename(words[0]) !== "git") return null;
   let i = 1;
   while (i < words.length && words[i].startsWith("-")) {
+    if (words[i] === "-C") dir = joinDir(dir, words[i + 1]);
     i += GIT_OPTS_WITH_VALUE.has(words[i]) ? 2 : 1;
   }
-  return i < words.length ? { sub: words[i], rest: words.slice(i + 1) } : null;
+  return i < words.length ? { sub: words[i], rest: words.slice(i + 1), dir } : null;
 }
 
-export function classifyCommand(command) {
-  const result = { push: false, pushOnlyDeletes: true, prCreate: false, commit: false };
-  for (const words of simpleCommands(command)) {
-    const g = gitSubcommand(words);
-    if (g?.sub === "push") {
-      result.push = true;
-      const deletes =
-        g.rest.some((a) => a === "-d" || a === "--delete") ||
-        (g.rest.filter((a) => !a.startsWith("-")).length > 1 &&
-          g.rest.filter((a) => !a.startsWith("-")).slice(1).every((r) => r.startsWith(":")));
-      if (!deletes) result.pushOnlyDeletes = false;
+// git push options that take a separate value.
+const PUSH_OPTS_WITH_VALUE = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
+
+/**
+ * What a `git push` sends, from its arguments:
+ * - { kind: "revs", revs }: the local revisions pushed (HEAD without refspecs)
+ * - { kind: "delete" }: it only deletes remote branches
+ * - { kind: "unknown", reason }: the pushed commits can't be told from the
+ *   command line (--all, --mirror, --tags, a matching push `:`)
+ * @param {string[]} args
+ */
+export function pushTargets(args) {
+  const positional = [];
+  let deleteFlag = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (["--all", "--branches", "--mirror", "--tags"].includes(a)) {
+      return { kind: "unknown", reason: `${a} pushes more than the current branch` };
     }
-    if (g?.sub === "commit") result.commit = true;
+    if (a === "-d" || a === "--delete") deleteFlag = true;
+    else if (PUSH_OPTS_WITH_VALUE.has(a)) i++;
+    else if (!a.startsWith("-")) positional.push(a);
+  }
+  const refspecs = positional.slice(1);
+  if (deleteFlag) return { kind: "delete" };
+  if (!refspecs.length) return { kind: "revs", revs: ["HEAD"] };
+  const revs = [];
+  for (const spec of refspecs.map((r) => r.replace(/^\+/, ""))) {
+    if (spec === ":") return { kind: "unknown", reason: "`:` pushes every matching branch" };
+    if (spec.startsWith(":")) continue; // deletes a remote branch
+    revs.push(spec.split(":")[0]);
+  }
+  return revs.length ? { kind: "revs", revs } : { kind: "delete" };
+}
+
+/**
+ * Finds the pushes, PR creations and commits in a Bash command, each with
+ * the directory it runs in (from a preceding `cd` or `git -C`; null means the
+ * hook's cwd). The directory from `cd` carries over to later commands of the
+ * line, which is right for `cd x && git push`, the common shape.
+ * @param {string} command
+ */
+export function classifyCommand(command) {
+  /** @type {{ pushes: { dir: string | null, args: string[] }[], prCreates: { dir: string | null, rev: string }[], commits: { dir: string | null }[] }} */
+  const result = { pushes: [], prCreates: [], commits: [] };
+  /** @type {string | null} */
+  let cwd = null;
+  for (const words of simpleCommands(command)) {
+    if (words[0] === "cd") {
+      cwd = joinDir(cwd, words[1] ?? "~");
+      continue;
+    }
+    const g = gitSubcommand(words, cwd);
+    if (g?.sub === "push") result.pushes.push({ dir: g.dir, args: g.rest });
+    if (g?.sub === "commit") result.commits.push({ dir: g.dir });
     if (path.basename(words[0]) === "gh") {
       const args = words.slice(1).filter((a, i, arr) => {
         // drop "--repo x" / "-R x" so they can precede the subcommand
@@ -193,10 +296,15 @@ export function classifyCommand(command) {
         if (i > 0 && (arr[i - 1] === "--repo" || arr[i - 1] === "-R")) return false;
         return !a.startsWith("--repo=");
       });
-      if (args[0] === "pr" && args[1] === "create") result.prCreate = true;
+      if (args[0] === "pr" && args[1] === "create") {
+        const h = args.findIndex((a) => a === "--head" || a === "-H");
+        const eq = args.find((a) => a.startsWith("--head="));
+        const head = h >= 0 ? args[h + 1] : eq?.slice("--head=".length);
+        // --head may be owner:branch for a fork
+        result.prCreates.push({ dir: cwd, rev: head ? head.split(":").pop() || "HEAD" : "HEAD" });
+      }
     }
   }
-  if (!result.push) result.pushOnlyDeletes = false;
   return result;
 }
 

@@ -50,18 +50,27 @@ every follow-up round.
 Coverage is checked before it is claimed: mutation testing and the PR facts
 run first, and reviewers get their output as input.
 
+Run this as **one** Bash call from the checkout of the branch under review
+(shell variables don't survive between calls), and note the `dir=` line it
+prints: later steps use that literal path.
+
 ```bash
-key=$(node scripts/pre-pr/cli.mjs key)
-dir="${TMPDIR:-/tmp}/pre-pr-${key:0:12}"
-git worktree add --detach "$dir/head" HEAD
-cd "$dir/head" && npm ci
-npm run mutate        > "$dir/mutation.txt" 2>&1   # Stryker on changed src files
-npm run pr-facts      > "$dir/facts.md"            # tests, typecheck, lint vs main, build, actions, mutation score
+key=$(node scripts/pre-pr/cli.mjs key) && dir="${TMPDIR:-/tmp}/pre-pr-${key:0:12}" && echo "dir=$dir"
+git worktree remove --force "$dir/head" 2>/dev/null; git worktree add --detach "$dir/head" HEAD
+(
+  cd "$dir/head" && npm ci --silent
+  npm run -s mutate   > "$dir/mutation.txt" 2>&1   # Stryker on changed source and tooling files
+  npm run -s pr-facts > "$dir/facts.md"            # tests, typecheck, lint vs main, build, actions, mutation score
+)
 ```
 
-Run these from `$dir/head` with absolute paths (or `cd` in each command). If a
-step fails, keep its output: a failing test, typecheck or build is a finding,
-not a reason to stop.
+The subshell keeps your own working directory in the main checkout, which
+step 5 needs. `pr-facts` builds with a dummy `POSTGRES_URL`, since the
+worktree has no `.env`. If a step fails, keep its output: a failing test,
+typecheck or build is a finding, not a reason to stop. `facts.md` names failing
+tests. Files exercised only through child processes show up in `mutation.txt`
+as NoCoverage (Stryker can't see coverage there): the Tests lens checks those
+by hand.
 
 Also collect for the reviewers: the scope (range and file list), the PR
 description if a PR exists (`gh pr view --repo <owner/repo from origin> --json body`),
@@ -83,7 +92,10 @@ checklists, scoped to the delta.
 > **Read-only.** A prepared worktree with `npm ci` done is at `<dir>/head`:
 > read and run commands there, but don't edit it. For experiments (mutations,
 > probes), create your own: `git worktree add --detach <dir>/<lens> <head>`, then
-> `ln -s <dir>/head/node_modules <dir>/<lens>/node_modules`. Never commit, push,
+> copy the dependencies in: `cp -cR <dir>/head/node_modules <dir>/<lens>/` on
+> macOS (a cheap APFS clone; `cp -a --reflink=auto` on Linux) or run `npm ci`.
+> Don't symlink node_modules: `next build` and Stryker fail with a symlink.
+> Never commit, push,
 > comment on PRs or issues, or touch the user's checkout. Before you finish,
 > stop every server you started (by port: `kill $(lsof -ti tcp:<port>)`, never a
 > broad `pkill`) and remove your worktree (`git worktree remove --force`).
@@ -132,12 +144,15 @@ blocker and should-fix before accepting it.
 - **changes-required**: at least one verified blocker or should-fix.
 - **merge** ("recommended to merge"): only nits, or nothing.
 
-Write the findings to a file and record them. The headline is one line, for the
+Record from the **checkout of the branch under review**, not from the review
+worktree: the marker is matched to its branch by name, and `record`, `skip`
+and `comment` refuse a detached HEAD. Write the findings to a file and record
+them. The headline is one line, for the
 collapsed summary, e.g. `2 should-fix, 4 nits · tests 359/359 · build ✅`, with
 numbers copied from `facts.md`.
 
 ```bash
-cat > "$dir/summary.md" <<'EOF'
+cat > <dir>/summary.md <<'EOF'
 ### Facts
 <paste facts.md verbatim>
 
@@ -150,17 +165,17 @@ cat > "$dir/summary.md" <<'EOF'
 ...
 EOF
 node scripts/pre-pr/cli.mjs record --verdict merge|changes-required \
-  --summary "$dir/summary.md" --headline "<one line>" [--from <last reviewed head, for follow-ups>]
-node scripts/pre-pr/cli.mjs comment     # posts to the PR if it exists
+  --summary <dir>/summary.md --headline "<one line>" [--from <last reviewed head, for follow-ups>]
+node scripts/pre-pr/cli.mjs comment     # posts to the open PR for the branch, if there is one
 ```
 
-If there is no PR yet, `comment` says so: post it right after `gh pr create`
+If there is no open PR yet, `comment` says so: post it right after `gh pr create`
 (the PostToolUse hook reminds you).
 
 ## 6. Clean up and report
 
 ```bash
-git worktree remove --force "$dir/head"; git worktree prune; rm -rf "$dir"
+git worktree remove --force <dir>/head; git worktree prune; rm -rf <dir>
 ```
 
 Make sure no reviewer left a server running (`lsof -i -P | grep LISTEN | grep node`).

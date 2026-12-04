@@ -4,8 +4,22 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+function dirOnPath(bin: string): string | null {
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+    if (dir && fs.existsSync(path.join(dir, bin))) return dir;
+  }
+  return null;
+}
+
+// A short, predictable PATH for git and the fake gh: the git and node in use,
+// plus the system directories.
+export const shortPath = [
+  ...new Set([dirOnPath("git"), path.dirname(process.execPath), "/usr/bin", "/bin"].filter(Boolean)),
+].join(path.delimiter);
+
 // Keep the user's git config (signing, hooks, default branch) out of tests.
 export const gitEnv = {
+  PATH: shortPath,
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_AUTHOR_NAME: "Test",
@@ -35,7 +49,7 @@ export function makeRepo() {
     return run("rev-parse", "HEAD");
   };
   run("init", "-q", "-b", "main");
-  commit("a.txt", "one\ntwo\nthree\n", "initial");
+  commit("a.txt", "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n", "initial");
   return {
     dir,
     run,

@@ -1,27 +1,29 @@
 #!/usr/bin/env node
-// Runs Stryker on the source files changed since the base ref (committed
-// and uncommitted), or on the files given as arguments, then lists the
+// Runs Stryker on the source and tooling files changed since the base ref
+// (committed and uncommitted), or on the files given as arguments, then lists the
 // mutants no test caught.
 //
-//   npm run mutate                    # changed src files vs origin/main
+//   npm run mutate                    # changed source files vs origin/main
 //   npm run mutate -- src/foo.ts ...  # explicit files
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { git, reviewState } from "./lib.mjs";
-import { formatScore, isMutable, META_FILE, readJson, REPORT_DIR, REPORT_FILE, summarizeReport } from "./mutation.mjs";
+import { formatScore, META_FILE, readJson, REPORT_DIR, REPORT_FILE, selectFiles, summarizeReport } from "./mutation.mjs";
 
 const cwd = process.cwd();
 
 const state = reviewState(cwd);
 const explicit = process.argv.slice(2);
-const files = (
-  explicit.length
-    ? explicit
-    : git(["diff", "--name-only", "--diff-filter=AMR", state.base], cwd).split("\n")
-)
-  .filter(Boolean)
-  .filter(isMutable)
-  .filter((f) => fs.existsSync(f));
+const changed = explicit.length
+  ? []
+  : git(["diff", "--name-only", "--diff-filter=AMR", state.base], cwd).split("\n").filter(Boolean);
+const { files, rejected, skipped } = selectFiles({ explicit, changed, exists: (f) => fs.existsSync(f) });
+
+if (rejected.length) {
+  for (const r of rejected) console.error(`Can't mutate ${r.file}: ${r.reason}`);
+  process.exit(1);
+}
+if (skipped.length) console.log(`Not mutated (not source, or deleted):\n  ${skipped.join("\n  ")}`);
 
 fs.mkdirSync(REPORT_DIR, { recursive: true });
 const meta = {

@@ -1,71 +1,86 @@
 // @vitest-environment node
-// Runs the real hook and CLI against throwaway repos.
+// Runs the hook logic in-process against throwaway repos (a Node process per
+// check costs ~0.35s here), plus one spawn of each entry point.
 import { spawnSync } from "node:child_process";
-import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { gitEnv, makeRepo, type TestRepo } from "./testRepo";
+import { context, current, runCli, runHook, SHA, setupFeatureRepo, writeSummary } from "./__tests__/harness";
+import { gitEnv, makeRepo, type TestRepo } from "./__tests__/testRepo";
+
+let repo: TestRepo;
+
+// Each test spawns a few dozen git processes: about 5s at most on a loaded
+// machine, so the limit leaves headroom.
+vi.setConfig({ testTimeout: 30_000 });
+setupFeatureRepo();
+beforeEach(() => {
+  repo = current.repo;
+});
 
 const root = path.resolve(__dirname, "../..");
 const hook = path.join(root, ".claude/hooks/pre-pr-guard.mjs");
 const cli = path.join(root, "scripts/pre-pr/cli.mjs");
 
-let repo: TestRepo;
+describe("entry points", () => {
+  const spawnEnv = () => ({ ...process.env, ...gitEnv });
 
-// Each git call can take a few hundred ms when PATH is long (npm run).
-vi.setConfig({ testTimeout: 30_000 });
-
-function runHook(event: "PreToolUse" | "PostToolUse", command: string, toolName = "Bash") {
-  const r = spawnSync("node", [hook], {
-    cwd: repo.dir,
-    env: { ...process.env, ...gitEnv },
-    input: JSON.stringify({
-      hook_event_name: event,
-      tool_name: toolName,
-      tool_input: { command },
-      cwd: repo.dir,
-    }),
-    encoding: "utf8",
+  it("the hook script reads stdin, prints the result and exits with its code", () => {
+    repo.commit("b.txt", "feature\n");
+    const input = (command: string) =>
+      JSON.stringify({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command }, cwd: repo.dir });
+    const blocked = spawnSync(process.execPath, [hook], { input: input("git push"), env: spawnEnv(), encoding: "utf8" });
+    expect(blocked.status).toBe(2);
+    expect(blocked.stderr).toContain("has not been reviewed");
+    const allowed = spawnSync(process.execPath, [hook], { input: input("git status"), env: spawnEnv(), encoding: "utf8" });
+    expect([allowed.status, allowed.stdout, allowed.stderr]).toEqual([0, "", ""]);
   });
-  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
-}
 
-function runCli(...args: string[]) {
-  const r = spawnSync("node", [cli, ...args], {
-    cwd: repo.dir,
-    env: { ...process.env, ...gitEnv },
-    encoding: "utf8",
+  it("the CLI script runs a command and exits with its code", () => {
+    repo.commit("b.txt", "feature\n");
+    const ok = spawnSync(process.execPath, [cli, "key"], { cwd: repo.dir, env: spawnEnv(), encoding: "utf8" });
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toMatch(/^[0-9a-f]{40}\n$/);
+    const bad = spawnSync(process.execPath, [cli, "nope"], { cwd: repo.dir, env: spawnEnv(), encoding: "utf8" });
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain("usage:");
   });
-  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
-}
-
-function context(stdout: string): string {
-  return JSON.parse(stdout).hookSpecificOutput.additionalContext;
-}
-
-beforeEach(() => {
-  repo = makeRepo();
-  repo.run("switch", "-q", "-c", "feat");
 });
-afterEach(() => repo.cleanup());
 
 describe("PreToolUse", () => {
   it("blocks git push and gh pr create for an unreviewed change", () => {
     repo.commit("b.txt", "feature\n");
-    for (const cmd of ["git push -u origin feat", "npm test && git push", "gh --repo o/r pr create --fill"]) {
+    for (const cmd of [
+      "git push -u origin feat",
+      "npm test && git push",
+      "gh --repo o/r pr create --fill",
+      `git commit -m "Don't crash" && git push && echo 'done'`,
+    ]) {
       const r = runHook("PreToolUse", cmd);
       expect(r.code, cmd).toBe(2);
       expect(r.stderr).toContain("/pre-pr");
-      expect(r.stderr).toContain("has not been reviewed");
+      expect(r.stderr).toMatch(new RegExp(`current change on feat \\(${SHA}\\.\\.${SHA}, key ${SHA}\\) has not been reviewed`));
     }
   });
 
-  it("allows other commands", () => {
+  it("allows other commands and branch deletions", () => {
     repo.commit("b.txt", "feature\n");
-    expect(runHook("PreToolUse", "git status").code).toBe(0);
-    expect(runHook("PreToolUse", 'git commit -m "git push next"').code).toBe(0);
-    expect(runHook("PreToolUse", "git push origin --delete old-branch").code).toBe(0);
-    expect(runHook("PreToolUse", "git push", "Read").code).toBe(0);
+    for (const cmd of [
+      "git status",
+      'git commit -m "git push next"',
+      "git push origin --delete old-branch",
+      "git push origin :old-branch",
+    ]) {
+      expect(runHook("PreToolUse", cmd).code, cmd).toBe(0);
+    }
+    expect(runHook("PreToolUse", "git push", { toolName: "Read" }).code).toBe(0);
+  });
+
+  it("blocks pushes whose commits can't be told from the command line", () => {
+    for (const cmd of ["git push origin :", "git push --all origin", "git push --mirror"]) {
+      const r = runHook("PreToolUse", cmd);
+      expect(r.code, cmd).toBe(2);
+      expect(r.stderr).toContain("can't tell which commits it sends");
+    }
   });
 
   it("allows a push when the branch has no changes of its own", () => {
@@ -74,27 +89,75 @@ describe("PreToolUse", () => {
 
   it("allows the push once the change is reviewed, and blocks again after a new commit", () => {
     repo.commit("b.txt", "feature\n");
-    const summary = path.join(repo.dir, "summary.md");
-    fs.writeFileSync(summary, "### Findings\n- nit: x\n");
-    const rec = runCli("record", "--verdict", "merge", "--summary", summary, "--headline", "1 nit");
+    const rec = runCli(["record", "--verdict", "merge", "--summary", writeSummary(), "--headline", "1 nit"]);
     expect(rec.code, rec.stderr).toBe(0);
 
     const allowed = runHook("PreToolUse", "git push");
     expect(allowed.code).toBe(0);
     expect(allowed.stdout).toBe("");
 
-    repo.commit("b.txt", "feature 2\n");
+    const head = repo.commit("b.txt", "feature 2\n");
     const post = runHook("PostToolUse", "git commit -m more");
-    expect(context(post.stdout)).toMatch(/is not reviewed yet\. Run \/pre-pr/);
+    expect(context(post.stdout)).toBe(
+      `pre-pr: commit ${head.slice(0, 7)} on feat is not reviewed yet. Run /pre-pr before the next git push.`,
+    );
 
     const blocked = runHook("PreToolUse", "git push");
     expect(blocked.code).toBe(2);
-    expect(blocked.stderr).toMatch(/last review of feat covered [0-9a-f]{7}\.\.[0-9a-f]{7} \(merge\)/);
+    expect(blocked.stderr).toMatch(new RegExp(`last review of feat covered ${SHA}\\.\\.${SHA} \\(merge\\)`));
+  });
+
+  it("checks the branch named in the push, not the checked-out one", () => {
+    repo.commit("b.txt", "feature\n");
+    repo.run("switch", "-q", "main");
+    for (const cmd of ["git push origin feat", "git push origin +feat:feat", "gh pr create --head me:feat"]) {
+      const r = runHook("PreToolUse", cmd);
+      expect(r.code, cmd).toBe(2);
+      expect(r.stderr).toContain("current change on feat");
+    }
+    const unknown = runHook("PreToolUse", "git push origin no-such-branch");
+    expect(unknown.code).toBe(2);
+    expect(unknown.stderr).toContain("could not compute the review key for no-such-branch");
+
+    repo.run("switch", "-q", "feat");
+    expect(runCli(["skip", "--reason", "typo"]).code).toBe(0);
+    repo.run("switch", "-q", "main");
+    expect(runHook("PreToolUse", "git push origin feat").code).toBe(0);
+  });
+
+  describe("with another repo", () => {
+    let other: TestRepo;
+    beforeEach(() => {
+      other = makeRepo(); // on main, no changes of its own
+    });
+    afterEach(() => other.cleanup());
+
+    it("checks the repo a git -C or cd points at", () => {
+      repo.commit("b.txt", "feature\n");
+      for (const cmd of [`git -C ${repo.dir} push`, `cd ${repo.dir} && git push`]) {
+        const r = runHook("PreToolUse", cmd, { cwd: other.dir });
+        expect(r.code, cmd).toBe(2);
+        expect(r.stderr).toContain("current change on feat");
+      }
+      const relative = runHook("PreToolUse", `git -C ${path.basename(repo.dir)} push`, { cwd: path.dirname(repo.dir) });
+      expect(relative.code).toBe(2);
+
+      expect(runHook("PreToolUse", `git -C ${other.dir} push`).code).toBe(0);
+      expect(runHook("PreToolUse", `cd ${other.dir} && git push`).code).toBe(0);
+    });
+
+    it("reports commits in the repo they were made in", () => {
+      const head = repo.commit("b.txt", "feature\n");
+      expect(context(runHook("PostToolUse", `git -C ${repo.dir} commit -m x`, { cwd: other.dir }).stdout)).toContain(
+        `commit ${head.slice(0, 7)} on feat`,
+      );
+      expect(runHook("PostToolUse", `git -C ${other.dir} commit -m x`).stdout).toBe("");
+    });
   });
 
   it("allows a push after a clean rebase, with a reminder that the base moved", () => {
     repo.commit("b.txt", "feature\n");
-    expect(runCli("skip", "--reason", "docs typo").code).toBe(0);
+    expect(runCli(["skip", "--reason", "docs typo"]).code).toBe(0);
 
     repo.run("switch", "-q", "main");
     repo.commit("c.txt", "upstream\n");
@@ -103,27 +166,30 @@ describe("PreToolUse", () => {
 
     const r = runHook("PreToolUse", "git push --force-with-lease");
     expect(r.code).toBe(0);
-    expect(context(r.stdout)).toMatch(/re-run tests, typecheck and build against the new base/);
+    expect(context(r.stdout)).toMatch(
+      new RegExp(`review of feat \\(skipped\\) was done on base ${SHA}, but it now sits on ${SHA}.*re-run tests, typecheck and build`),
+    );
   });
 
   it("blocks with an explanation when the base ref is missing", () => {
     repo.commit("b.txt", "feature\n");
-    const r = spawnSync("node", [hook], {
-      cwd: repo.dir,
-      env: { ...process.env, ...gitEnv, PRE_PR_BASE: "origin/main" },
-      input: JSON.stringify({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "git push" }, cwd: repo.dir }),
-      encoding: "utf8",
-    });
-    expect(r.status).toBe(2);
-    expect(r.stderr).toContain("could not compute the review key");
+    const r = runHook("PreToolUse", "git push", { env: { PRE_PR_BASE: "origin/main" } });
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("could not compute the review key for HEAD");
+    expect(r.stderr).toContain("git fetch origin");
   });
 });
 
 describe("PostToolUse", () => {
   it("says nothing after a commit that is already reviewed", () => {
     repo.commit("b.txt", "feature\n");
-    runCli("skip", "--reason", "typo");
+    runCli(["skip", "--reason", "typo"]);
     expect(runHook("PostToolUse", "git commit --amend --no-edit").stdout).toBe("");
+  });
+
+  it("says nothing after a commit on a branch with no changes of its own", () => {
+    repo.run("switch", "-q", "main");
+    expect(runHook("PostToolUse", "git commit --allow-empty -m x").stdout).toBe("");
   });
 
   it("asks for the review comment after gh pr create", () => {
@@ -132,42 +198,3 @@ describe("PostToolUse", () => {
   });
 });
 
-describe("cli", () => {
-  it("records a skip with its reason, logs it and writes the PR comment", () => {
-    repo.commit("b.txt", "feature\n");
-    expect(runCli("skip").code).toBe(1);
-    const r = runCli("skip", "--reason", "Renovate bump");
-    expect(r.code).toBe(0);
-
-    const reviews = path.join(repo.dir, ".claude/reviews");
-    const comment = fs.readdirSync(reviews).find((f) => f.endsWith(".comment.md"))!;
-    expect(fs.readFileSync(path.join(reviews, comment), "utf8")).toMatch(
-      /^## ⏭️ Adversarial review skipped \([0-9a-f]{7}\.\.[0-9a-f]{7}\)\n\nReason: Renovate bump\n$/,
-    );
-    expect(fs.readFileSync(path.join(reviews, "log.tsv"), "utf8")).toMatch(/\tfeat\t[0-9a-f]{40}\tskipped\tRenovate bump\n$/);
-  });
-
-  it("rejects an unknown verdict and refuses to record when there is nothing to review", () => {
-    repo.commit("b.txt", "feature\n");
-    expect(runCli("record", "--verdict", "lgtm", "--summary", "x", "--headline", "x").code).toBe(1);
-    repo.run("switch", "-q", "main");
-    const r = runCli("skip", "--reason", "x");
-    expect(r.code).toBe(1);
-    expect(r.stderr).toContain("nothing to review");
-  });
-
-  it("reports status and the delta since the last review", () => {
-    repo.commit("b.txt", "feature\n");
-    runCli("skip", "--reason", "x");
-    expect(runCli("status").stdout).toMatch(/reviewed: yes, skipped/);
-    expect(runCli("key").stdout.trim()).toMatch(/^[0-9a-f]{40}$/);
-
-    repo.commit("b.txt", "feature 2\n");
-    const out = runCli("status").stdout;
-    expect(out).toMatch(/reviewed: no/);
-    expect(out).toMatch(/delta:    git diff [0-9a-f]{7}\.\.[0-9a-f]{7}/);
-
-    const json = JSON.parse(runCli("status", "--json").stdout);
-    expect(json).toMatchObject({ branch: "feat", reviewed: false, changedFiles: ["b.txt"], lastReview: { verdict: "skipped" } });
-  });
-});

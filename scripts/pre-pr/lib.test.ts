@@ -1,65 +1,81 @@
 // @vitest-environment node
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   classifyCommand,
   commentBody,
   formatMarker,
   markersForBranch,
   parseMarker,
+  pushTargets,
   readMarker,
   reviewState,
   reviewsDir,
-  stripQuoted,
+  splitCommands,
   writeMarker,
 } from "./lib.mjs";
-import { isMutable, summarizeReport } from "./mutation.mjs";
-import { gitEnv, makeRepo, type TestRepo } from "./testRepo";
+import { isMutable, selectFiles, summarizeReport } from "./mutation.mjs";
+import { gitEnv, makeRepo, type TestRepo } from "./__tests__/testRepo";
+
+const pushes = (cmd: string) => classifyCommand(cmd).pushes;
 
 describe("classifyCommand", () => {
   it.each([
     "git push",
+    "git push origin",
     "git push -u origin feat/x",
     "git push --force-with-lease",
     "npm test && git push",
     "git status; git push origin HEAD",
-    "git -C /tmp/repo push",
     "git -c core.pager=cat push",
+    "git --git-dir .git push",
+    "git --work-tree . push",
+    "git --namespace ns push",
+    "git --exec-path /x push",
+    "git --config-env a=B push",
     "GIT_TRACE=1 git push",
     "env FOO=1 git push",
+    "command git push",
+    "exec git push",
+    "sudo git push",
+    "time git push",
+    "nohup git push",
     "/usr/bin/git push",
-    "(cd sub && git push)",
     "echo $(git push)",
+    'git "push"',
+    // an apostrophe inside double quotes doesn't start a quoted string
+    `git commit -m "Don't crash" && git push && echo 'done'`,
+    `echo it\\'s && git push && echo 'x'`,
+    `echo $'it\\'s' && git push`,
   ])("detects a push in %j", (cmd) => {
-    const c = classifyCommand(cmd);
-    expect(c.push).toBe(true);
-    expect(c.pushOnlyDeletes).toBe(false);
+    expect(pushes(cmd)).toHaveLength(1);
   });
 
   it.each([
     "git status",
     "git pushx",
     "git log --grep push",
+    "echo push",
+    "foo push",
     'git commit -m "then git push"',
-    "git commit -m 'git push later'",
+    "git commit -m 'wip; git push later'",
+    'git commit -m "a && git push"',
     "echo git-push",
     "cat <<'EOF'\ngit push\nEOF",
     'gh pr comment 1 --body "run git push"',
   ])("finds no push in %j", (cmd) => {
-    expect(classifyCommand(cmd).push).toBe(false);
+    expect(pushes(cmd)).toEqual([]);
   });
 
-  it.each(["git push origin --delete old", "git push -d origin old", "git push origin :old :older"])(
-    "treats %j as a branch deletion",
-    (cmd) => {
-      expect(classifyCommand(cmd)).toMatchObject({ push: true, pushOnlyDeletes: true });
-    },
-  );
-
-  it("doesn't treat a push with a deletion as deletion-only", () => {
-    expect(classifyCommand("git push origin :old && git push").pushOnlyDeletes).toBe(false);
-    expect(classifyCommand("git push origin main :old").pushOnlyDeletes).toBe(false);
+  it("records the directory from git -C and a preceding cd", () => {
+    expect(pushes("git -C /tmp/repo push")[0].dir).toBe("/tmp/repo");
+    expect(pushes("git -C a -C b push")[0].dir).toBe("a/b");
+    expect(pushes("cd sub && git push")[0].dir).toBe("sub");
+    expect(pushes("cd /abs && git -C rel push")[0].dir).toBe("/abs/rel");
+    expect(pushes("cd /abs && cd ../other && git push")[0].dir).toBe("/other");
+    expect(pushes("git push")[0].dir).toBeNull();
+    expect(classifyCommand("cd x && git commit -m y").commits).toEqual([{ dir: "x" }]);
   });
 
   it.each([
@@ -68,32 +84,72 @@ describe("classifyCommand", () => {
     "gh -R owner/repo pr create",
     "gh --repo=owner/repo pr create --title x",
   ])("detects gh pr create in %j", (cmd) => {
-    expect(classifyCommand(cmd).prCreate).toBe(true);
+    expect(classifyCommand(cmd).prCreates).toEqual([{ dir: null, rev: "HEAD" }]);
   });
 
-  it.each(["gh pr view", "gh pr list --search create", "gh issue create"])(
+  it("takes the PR's branch from --head", () => {
+    expect(classifyCommand("gh pr create --head feat").prCreates[0].rev).toBe("feat");
+    expect(classifyCommand("gh pr create -H me:feat").prCreates[0].rev).toBe("feat");
+    expect(classifyCommand("gh pr create --head=feat").prCreates[0].rev).toBe("feat");
+    expect(classifyCommand("cd x && gh pr create").prCreates[0].dir).toBe("x");
+  });
+
+  it.each(["gh pr view", "gh pr list --search create", "gh issue create", "foo pr create"])(
     "doesn't detect gh pr create in %j",
     (cmd) => {
-      expect(classifyCommand(cmd).prCreate).toBe(false);
+      expect(classifyCommand(cmd).prCreates).toEqual([]);
     },
   );
 
   it("detects commits, but not a commit inside a message", () => {
-    expect(classifyCommand("git add -A && git commit -m x").commit).toBe(true);
-    expect(classifyCommand("git -C . commit --amend --no-edit").commit).toBe(true);
-    expect(classifyCommand('echo "git commit"').commit).toBe(false);
+    expect(classifyCommand("git add -A && git commit -m x").commits).toHaveLength(1);
+    expect(classifyCommand("git -C . commit --amend --no-edit").commits).toEqual([{ dir: "." }]);
+    expect(classifyCommand('echo "git commit"').commits).toEqual([]);
   });
 
   it("detects a commit whose message comes from a heredoc", () => {
-    const cmd = 'git commit -F - <<\'EOF\'\nMessage that says git push\nEOF\n';
-    expect(classifyCommand(cmd)).toMatchObject({ commit: true, push: false });
+    const cmd = "git commit -F - <<'EOF'\nMessage that says git push\nEOF\n";
+    expect(classifyCommand(cmd)).toMatchObject({ commits: [{ dir: null }], pushes: [] });
   });
 });
 
-describe("stripQuoted", () => {
-  it("removes quoted text and heredoc bodies", () => {
-    expect(stripQuoted(`a "b \\" c" 'd' e`)).toBe(`a "" '' e`);
-    expect(stripQuoted("cat <<EOF\nsecret\nEOF\nnext")).toBe("cat  \nnext");
+describe("pushTargets", () => {
+  it.each([
+    [[], ["HEAD"]],
+    [["origin"], ["HEAD"]],
+    [["-u", "origin"], ["HEAD"]],
+    [["origin", "feat"], ["feat"]],
+    [["origin", "feat:feat", "+other"], ["feat", "other"]],
+    [["origin", "HEAD:main"], ["HEAD"]],
+    [["origin", "main", ":old"], ["main"]],
+    [["-o", "ci.skip", "origin", "feat"], ["feat"]],
+    [["--repo", "origin", "feat"], ["HEAD"]],
+  ])("%j pushes %j", (args, revs) => {
+    expect(pushTargets(args)).toEqual({ kind: "revs", revs });
+  });
+
+  it.each([[["origin", "--delete", "old"]], [["-d", "origin", "old"]], [["origin", ":old", ":older"]]])(
+    "%j only deletes",
+    (args) => {
+      expect(pushTargets(args)).toEqual({ kind: "delete" });
+    },
+  );
+
+  it.each([[["origin", ":"]], [["--all", "origin"]], [["--mirror"]], [["origin", "--tags"]], [["--branches"]]])(
+    "%j can't be resolved to branches",
+    (args) => {
+      expect(pushTargets(args).kind).toBe("unknown");
+    },
+  );
+});
+
+describe("splitCommands", () => {
+  it("keeps quoted separators in their word and drops heredoc bodies", () => {
+    expect(splitCommands(`a "b; \\" c" 'd && e' f`)).toEqual([["a", 'b; " c', "d && e", "f"]]);
+    expect(splitCommands("cat <<EOF\nsecret\nEOF\nnext")).toEqual([["cat"], ["next"]]);
+    expect(splitCommands("a&&b||c|d;e\nf(g)`h`$(i)")).toEqual(
+      ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((w) => [w]),
+    );
   });
 });
 
@@ -133,12 +189,12 @@ describe("commentBody", () => {
   });
 });
 
-// Each git call can take a few hundred ms when PATH is long (npm run).
 describe("reviewState", { timeout: 30_000 }, () => {
   let repo: TestRepo;
   beforeAll(() => {
-    Object.assign(process.env, gitEnv);
+    for (const [k, v] of Object.entries(gitEnv)) vi.stubEnv(k, v);
   });
+  afterAll(() => vi.unstubAllEnvs());
   beforeEach(() => {
     repo = makeRepo();
     repo.run("switch", "-q", "-c", "feat");
@@ -164,6 +220,27 @@ describe("reviewState", { timeout: 30_000 }, () => {
     expect(after.head).not.toBe(before.head);
     expect(after.base).toBe(newMain);
     expect(before.base).not.toBe(newMain);
+  });
+
+  it("changes the key after a clean rebase over a nearby upstream change (an extra review, never a missed one)", () => {
+    // the branch edits line 5 and upstream line 3: within the diff's 3 lines of context
+    repo.commit("a.txt", "one\ntwo\nthree\nfour\nFIVE\nsix\nseven\neight\nnine\nten\n");
+    const before = reviewState(repo.dir).key;
+    repo.run("switch", "-q", "main");
+    repo.commit("a.txt", "one\ntwo\nTHREE\nfour\nfive\nsix\nseven\neight\nnine\nten\n");
+    repo.run("switch", "-q", "feat");
+    repo.run("rebase", "-q", "main");
+    expect(reviewState(repo.dir).key).not.toBe(before);
+  });
+
+  it("reviews a named branch instead of HEAD", () => {
+    repo.commit("b.txt", "feature\n");
+    const feat = reviewState(repo.dir);
+    repo.run("switch", "-q", "main");
+    expect(reviewState(repo.dir).key).toBeNull();
+    expect(reviewState(repo.dir, "feat")).toMatchObject({ key: feat.key, head: feat.head, branch: "feat" });
+    expect(reviewState(repo.dir, "refs/heads/feat").branch).toBe("feat");
+    expect(() => reviewState(repo.dir, "no-such-branch")).toThrow();
   });
 
   it("changes the key on a new commit", () => {
@@ -207,7 +284,8 @@ describe("reviewState", { timeout: 30_000 }, () => {
   it("writes, reads and lists markers per branch, newest first", () => {
     repo.commit("b.txt", "feature\n");
     const { key } = reviewState(repo.dir);
-    writeMarker(repo.dir, "old", { verdict: "changes-required", branch: "feat", date: "2026-01-01T00:00:00Z" }, "");
+    // "000-old" sorts first by name, last by date
+    writeMarker(repo.dir, "000-old", { verdict: "changes-required", branch: "feat", date: "2026-01-01T00:00:00Z" }, "");
     writeMarker(repo.dir, key, { verdict: "merge", branch: "feat", date: "2026-01-02T00:00:00Z" }, "ok");
     writeMarker(repo.dir, "other", { verdict: "merge", branch: "other", date: "2026-01-03T00:00:00Z" }, "");
 
@@ -217,7 +295,7 @@ describe("reviewState", { timeout: 30_000 }, () => {
     });
     expect(readMarker(repo.dir, "missing")).toBeNull();
     expect(readMarker(repo.dir, null)).toBeNull();
-    expect(markersForBranch(repo.dir, "feat").map((m) => m.fields.key)).toEqual([key, "old"]);
+    expect(markersForBranch(repo.dir, "feat").map((m) => m.fields.key)).toEqual([key, "000-old"]);
     expect(fs.readFileSync(path.join(reviewsDir(repo.dir), "log.tsv"), "utf8").split("\n")).toHaveLength(4);
   });
 });
@@ -231,10 +309,39 @@ describe("isMutable", () => {
     ["src/types/Kysely.ts", false],
     ["src/languages/fi.json", false],
     ["src/global.d.ts", false],
-    ["scripts/pre-pr/lib.mjs", false],
+    ["scripts/pre-pr/lib.mjs", true],
+    ["scripts/create-migration.ts", true],
+    [".claude/hooks/pre-pr-guard.mjs", true],
+    ["scripts/pre-pr/lib.test.ts", false],
+    ["scripts/pre-pr/__tests__/testRepo.ts", false],
+    ["scripts/pre-pr/README.md", false],
+    [".claude/settings.json", false],
     ["migrations/004_add_pools.ts", false],
   ])("%s -> %s", (file, expected) => {
     expect(isMutable(file)).toBe(expected);
+  });
+});
+
+describe("selectFiles", () => {
+  const exists = (f: string) => !f.includes("missing");
+
+  it("rejects explicit paths that are missing or not mutable", () => {
+    expect(
+      selectFiles({ explicit: ["src/a.ts", "src/missing.ts", "README.md"], changed: [], exists }),
+    ).toEqual({
+      files: ["src/a.ts"],
+      rejected: [
+        { file: "src/missing.ts", reason: "no such file" },
+        { file: "README.md", reason: "not a mutable source file" },
+      ],
+      skipped: [],
+    });
+  });
+
+  it("mutates changed source files and lists the rest", () => {
+    expect(
+      selectFiles({ explicit: [], changed: ["src/a.ts", "package.json", "src/missing.ts", "scripts/x.mjs"], exists }),
+    ).toEqual({ files: ["src/a.ts", "scripts/x.mjs"], rejected: [], skipped: ["package.json", "src/missing.ts"] });
   });
 });
 

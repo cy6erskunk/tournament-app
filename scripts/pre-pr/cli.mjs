@@ -10,6 +10,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
   commentBody,
@@ -22,34 +23,44 @@ import {
   writeMarker,
 } from "./lib.mjs";
 
-const cwd = process.cwd();
+// Where the current command runs and where its output goes; set by runCli.
+let ctx = { cwd: process.cwd(), log: console.log, error: console.error };
+
+class CliError extends Error {}
 
 function fail(msg) {
-  console.error(msg);
-  process.exit(1);
+  throw new CliError(msg);
 }
 
+// For commands that record or post a review: the marker is matched to its
+// branch by name, so a detached HEAD (e.g. the review worktree) won't do.
 function requireKey(state) {
+  if (state.branch === "HEAD") {
+    fail(
+      "HEAD is detached. Run this from the checkout of the branch under review " +
+        "(not from the review worktree), so the review is recorded for that branch.",
+    );
+  }
   if (!state.key) fail(`No changes between ${state.baseRef} and HEAD; nothing to review.`);
 }
 
 function commentPath(key) {
-  return path.join(reviewsDir(cwd), `${key}.comment.md`);
+  return path.join(reviewsDir(ctx.cwd), `${key}.comment.md`);
 }
 
 function githubRepo() {
-  const url = git(["remote", "get-url", "origin"], cwd);
+  const url = git(["remote", "get-url", "origin"], ctx.cwd);
   const m = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(url);
   if (!m) fail(`origin (${url}) is not a GitHub remote`);
   return m[1];
 }
 
 function status(json) {
-  const state = reviewState(cwd);
-  const marker = readMarker(cwd, state.key);
-  const last = markersForBranch(cwd, state.branch)[0] ?? null;
+  const state = reviewState(ctx.cwd);
+  const marker = readMarker(ctx.cwd, state.key);
+  const last = markersForBranch(ctx.cwd, state.branch)[0] ?? null;
   const changedFiles = state.key
-    ? git(["diff", "--name-only", state.base, state.head], cwd).split("\n")
+    ? git(["diff", "--name-only", state.base, state.head], ctx.cwd).split("\n")
     : [];
   const info = {
     ...state,
@@ -62,31 +73,31 @@ function status(json) {
     changedFiles,
   };
   if (json) {
-    console.log(JSON.stringify(info, null, 2));
+    ctx.log(JSON.stringify(info, null, 2));
     return;
   }
-  console.log(`branch:   ${state.branch}`);
-  console.log(`range:    ${shortSha(state.base)}..${shortSha(state.head)} (base ${state.baseRef})`);
-  console.log(`key:      ${state.key ?? "(no changes)"}`);
-  console.log(`reviewed: ${marker ? `yes, ${marker.fields.verdict}` : "no"}`);
-  if (info.baseMoved) console.log(`note:     reviewed on base ${shortSha(marker.fields.base)}; re-run tests/build`);
+  ctx.log(`branch:   ${state.branch}`);
+  ctx.log(`range:    ${shortSha(state.base)}..${shortSha(state.head)} (base ${state.baseRef})`);
+  ctx.log(`key:      ${state.key ?? "(no changes)"}`);
+  ctx.log(`reviewed: ${marker ? `yes, ${marker.fields.verdict}` : "no"}`);
+  if (info.baseMoved) ctx.log(`note:     reviewed on base ${shortSha(marker.fields.base)}; re-run tests/build`);
   if (!marker && last) {
-    console.log(`last:     ${shortSha(last.fields.base)}..${shortSha(last.fields.head)} (${last.fields.verdict})`);
+    ctx.log(`last:     ${shortSha(last.fields.base)}..${shortSha(last.fields.head)} (${last.fields.verdict})`);
     const isAncestor = (() => {
       try {
-        git(["merge-base", "--is-ancestor", last.fields.head, state.head], cwd);
+        git(["merge-base", "--is-ancestor", last.fields.head, state.head], ctx.cwd);
         return true;
       } catch {
         return false;
       }
     })();
-    console.log(
+    ctx.log(
       isAncestor
         ? `delta:    git diff ${shortSha(last.fields.head)}..${shortSha(state.head)}`
         : `delta:    git range-diff ${shortSha(last.fields.base)}..${shortSha(last.fields.head)} ${shortSha(state.base)}..${shortSha(state.head)}`,
     );
   }
-  console.log(`files:    ${changedFiles.length}`);
+  ctx.log(`files:    ${changedFiles.length}`);
 }
 
 function record(opts) {
@@ -95,10 +106,10 @@ function record(opts) {
   }
   if (!opts.summary) fail("--summary <file> is required");
   if (!opts.headline) fail('--headline "<one line>" is required');
-  const state = reviewState(cwd);
+  const state = reviewState(ctx.cwd);
   requireKey(state);
-  const body = fs.readFileSync(opts.summary, "utf8");
-  const from = opts.from ? git(["rev-parse", opts.from], cwd) : state.base;
+  const body = fs.readFileSync(path.resolve(ctx.cwd, opts.summary), "utf8");
+  const from = opts.from ? git(["rev-parse", opts.from], ctx.cwd) : state.base;
   const fields = {
     verdict: opts.verdict,
     branch: state.branch,
@@ -108,15 +119,15 @@ function record(opts) {
     date: new Date().toISOString(),
     headline: opts.headline,
   };
-  const file = writeMarker(cwd, state.key, fields, body);
+  const file = writeMarker(ctx.cwd, state.key, fields, body);
   fs.writeFileSync(commentPath(state.key), commentBody({ ...fields, body }));
-  console.log(`Recorded ${opts.verdict} review: ${file}`);
-  console.log(`PR comment: ${commentPath(state.key)}`);
+  ctx.log(`Recorded ${opts.verdict} review: ${file}`);
+  ctx.log(`PR comment: ${commentPath(state.key)}`);
 }
 
 function skip(opts) {
   if (!opts.reason?.trim()) fail('--reason "<why>" is required');
-  const state = reviewState(cwd);
+  const state = reviewState(ctx.cwd);
   requireKey(state);
   const fields = {
     verdict: "skipped",
@@ -127,73 +138,98 @@ function skip(opts) {
     date: new Date().toISOString(),
     reason: opts.reason.trim(),
   };
-  const file = writeMarker(cwd, state.key, fields, `Review skipped: ${fields.reason}`);
+  const file = writeMarker(ctx.cwd, state.key, fields, `Review skipped: ${fields.reason}`);
   fs.writeFileSync(commentPath(state.key), commentBody(fields));
-  console.log(`Recorded skip: ${file}`);
-  console.log(`PR comment: ${commentPath(state.key)}`);
+  ctx.log(`Recorded skip: ${file}`);
+  ctx.log(`PR comment: ${commentPath(state.key)}`);
 }
 
 function comment(opts) {
-  const state = reviewState(cwd);
+  const state = reviewState(ctx.cwd);
   requireKey(state);
   const file = commentPath(state.key);
   if (!fs.existsSync(file)) fail(`No review recorded for the current change. Run /pre-pr first.`);
   const repo = githubRepo();
   let pr = opts.pr;
   if (!pr) {
+    // Only an open PR: a reused branch name can also match merged or closed ones.
+    let out;
     try {
-      pr = execFileSync(
+      out = execFileSync(
         "gh",
-        ["pr", "view", state.branch, "--repo", repo, "--json", "number", "--jq", ".number"],
-        { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+        ["pr", "list", "--repo", repo, "--head", state.branch, "--state", "open", "--json", "number", "--jq", ".[0].number // empty"],
+        { cwd: ctx.cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
       ).trim();
-    } catch {
-      console.log(`No PR for ${state.branch} in ${repo} yet; post the comment after gh pr create.`);
+    } catch (err) {
+      fail(`gh pr list failed: ${String(err.stderr || err.message).trim()}`);
+    }
+    if (!out) {
+      ctx.log(`No open PR for ${state.branch} in ${repo} yet; post the comment after gh pr create.`);
       return;
     }
+    pr = out;
   }
   const args = ["pr", "comment", String(pr), "--repo", repo, "--body-file", file];
   if (opts["dry-run"]) {
-    console.log(`gh ${args.join(" ")}`);
+    ctx.log(`gh ${args.join(" ")}`);
     return;
   }
-  execFileSync("gh", args, { cwd, stdio: "inherit" });
+  execFileSync("gh", args, { cwd: ctx.cwd, stdio: "inherit" });
 }
 
-const [sub, ...rest] = process.argv.slice(2);
-const { values } = parseArgs({
-  args: rest,
-  options: {
-    json: { type: "boolean" },
-    verdict: { type: "string" },
-    summary: { type: "string" },
-    headline: { type: "string" },
-    from: { type: "string" },
-    reason: { type: "string" },
-    pr: { type: "string" },
-    "dry-run": { type: "boolean" },
-  },
-});
-
-switch (sub) {
-  case "status":
-    status(values.json);
-    break;
-  case "key": {
-    const state = reviewState(cwd);
-    requireKey(state);
-    console.log(state.key);
-    break;
+/**
+ * Runs one CLI command and returns its exit code. Exported for tests, which
+ * call it in-process (starting a Node process per check is slow).
+ * @param {string[]} argv
+ * @param {{ cwd?: string, log?: (s: string) => void, error?: (s: string) => void }} [opts]
+ */
+export function runCli(argv, opts = {}) {
+  ctx = { cwd: opts.cwd ?? process.cwd(), log: opts.log ?? console.log, error: opts.error ?? console.error };
+  const [sub, ...rest] = argv;
+  try {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        json: { type: "boolean" },
+        verdict: { type: "string" },
+        summary: { type: "string" },
+        headline: { type: "string" },
+        from: { type: "string" },
+        reason: { type: "string" },
+        pr: { type: "string" },
+        "dry-run": { type: "boolean" },
+      },
+    });
+    switch (sub) {
+      case "status":
+        status(values.json);
+        break;
+      case "key": {
+        const state = reviewState(ctx.cwd);
+        requireKey(state);
+        ctx.log(state.key);
+        break;
+      }
+      case "record":
+        record(values);
+        break;
+      case "skip":
+        skip(values);
+        break;
+      case "comment":
+        comment(values);
+        break;
+      default:
+        fail("usage: cli.mjs status|key|record|skip|comment (see the header of this file)");
+    }
+    return 0;
+  } catch (err) {
+    if (!(err instanceof CliError) && !(err instanceof TypeError && "code" in err)) throw err;
+    ctx.error(err.message);
+    return 1;
   }
-  case "record":
-    record(values);
-    break;
-  case "skip":
-    skip(values);
-    break;
-  case "comment":
-    comment(values);
-    break;
-  default:
-    fail("usage: cli.mjs status|key|record|skip|comment (see the header of this file)");
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = runCli(process.argv.slice(2));
 }
