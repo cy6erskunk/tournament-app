@@ -14,8 +14,9 @@ export default function DeviceManagement() {
     null,
   );
 
-  // State is only set in promise callbacks, never synchronously, so this is
-  // safe to call from an effect (react-hooks/set-state-in-effect).
+  // State is only set inside .then/.catch/.finally callbacks. Don't convert
+  // this to async/await: react-hooks/set-state-in-effect flags an effect that
+  // calls an async function which sets state, even when it's after an await.
   const fetchDevices = () =>
     fetch("/api/admin/devices")
       .then(async (response) => {
