@@ -268,8 +268,8 @@ For entering many results at once:
 
 An admin can mark a fencer as withdrawn with **Mark as withdrawn**, next to the fencer in the round-robin table or in their bracket bout; **Reinstate** undoes it. A withdrawn fencer is struck through, labelled "Withdrawn", and can't continue: no new bouts can be entered or generated as QR codes for them.
 
-- **Pools**: following the FIE rule, all of a withdrawn fencer's bouts are annulled for everyone. The leaderboards rank the others without those bouts and list the withdrawn fencer last, without a rank. Seeding from the pools round does the same and leaves the withdrawn fencer out of the bracket. Once the bracket is seeded, the pools results stand as fenced.
-- **Bracket**: an unplayed bout against a withdrawn fencer is won by walkover, and the opponent advances. If both fencers have withdrawn, nobody advances. A bout already fenced stands.
+- **Pools**: following the FIE rule, all of a withdrawn fencer's bouts are annulled for everyone. The leaderboards rank the others without those bouts and list the withdrawn fencer last, without a rank. Seeding from the pools round does the same and leaves the withdrawn fencer out of the bracket. A fencer who withdraws after the bracket is seeded keeps their pools results; their bracket bouts are handled by walkover.
+- **Bracket**: an unplayed bout against a withdrawn fencer is won by walkover, and the opponent advances. If both fencers have withdrawn, nobody advances, and their next opponent gets a bye. A bout already fenced stands.
 
 ### Navigating Rounds
 

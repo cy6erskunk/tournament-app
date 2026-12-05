@@ -82,8 +82,18 @@ describe("LeaderboardSidebar", () => {
     expect(renderSidebar()).toEqual(["Pool 1", "1.Lou", "2.Kim", "–Wes(Withdrawn)", "Pool 2", "1.Dee"]);
   });
 
-  it("keeps the pools results as fenced once the bracket is seeded", () => {
-    mockUseTournamentContext.mockReturnValue(baseContext({ players: withdrawalScenario(true) }));
+  it("keeps annulling the bouts of a fencer who withdrew before seeding", () => {
+    mockUseTournamentContext.mockReturnValue(
+      baseContext({ players: withdrawalScenario("beforeSeeding") }),
+    );
+
+    expect(renderSidebar()).toEqual(["1.Lou", "2.Kim", "–Wes(Withdrawn)"]);
+  });
+
+  it("keeps the pools results as fenced for a fencer who withdrew after seeding", () => {
+    mockUseTournamentContext.mockReturnValue(
+      baseContext({ players: withdrawalScenario("afterSeeding") }),
+    );
 
     expect(renderSidebar()).toEqual(["1.Kim", "2.Lou", "–Wes(Withdrawn)"]);
   });

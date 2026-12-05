@@ -749,6 +749,93 @@ describe("Brackets/Tournament — withdrawn fencers", () => {
     expect(names("Dan")).toHaveLength(1);
   });
 
+  it("advances nobody from an unplayed bout when nobody has withdrawn", () => {
+    renderBracket([
+      fencer("Ann", 1, 1),
+      fencer("Dan", 1, 4),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]);
+    expect(names("Ann")).toHaveLength(1);
+    expect(names("Dan")).toHaveLength(1);
+  });
+
+  it("draws the walkover winner as the winner of the bout", () => {
+    renderBracket([
+      fencer("Ann", 1, 1),
+      fencer("Dan", 1, 4, true),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]);
+    const box = (el: HTMLElement) => el.closest(".rounded-md")!.className;
+    // Ann's first-round box is green; Dan's isn't; Bea and Cid have not fenced
+    expect(box(names("Ann")[0])).toContain("bg-green-500");
+    expect(box(names("Dan")[0])).not.toContain("bg-green-500");
+    expect(box(names("Bea")[0])).not.toContain("bg-green-500");
+    expect(box(names("Cid")[0])).not.toContain("bg-green-500");
+  });
+
+  it("draws a fencer with a bye as the winner, unless they have withdrawn", () => {
+    const box = (el: HTMLElement) => el.closest(".rounded-md")!.className;
+    const { unmount } = renderBracket([fencer("Ann", 1, 1), fencer("Bea", 2, 2), fencer("Cid", 2, 3)]);
+    expect(box(names("Ann")[0])).toContain("bg-green-500");
+    unmount();
+    renderBracket([fencer("Ann", 1, 1, true), fencer("Bea", 2, 2), fencer("Cid", 2, 3)]);
+    expect(box(names("Ann")[0])).not.toContain("bg-green-500");
+  });
+
+  it("gives the next opponent a bye when both fencers of a bout have withdrawn", () => {
+    // Ann and Dan both withdrew: the Bea–Cid winner has nobody to meet in the final
+    // (8 slots: the empty bracket match 3/4 pairs keep the bracket at 3 rounds)
+    const bc = bout(1, 2, "Bea", "Cid", "Bea");
+    renderBracket([
+      fencer("Ann", 1, 1, true),
+      fencer("Dan", 1, 8, true),
+      fencer("Bea", 2, 4, false, [bc]),
+      fencer("Cid", 2, 5, false, [bc]),
+      fencer("Eli", 3, 2),
+      fencer("Fay", 3, 7),
+      fencer("Gus", 4, 3),
+      fencer("Hal", 4, 6),
+    ]);
+    // Bea: first round, then a bye into round 3 (semi-final winner slot)
+    expect(names("Bea")).toHaveLength(3);
+  });
+
+  it("gives the next opponent a bye when a fencer with a bye has withdrawn", () => {
+    const bc = bout(1, 2, "Bea", "Cid", "Bea");
+    renderBracket([
+      fencer("Ann", 1, 1, true),
+      fencer("Bea", 2, 4, false, [bc]),
+      fencer("Cid", 2, 5, false, [bc]),
+      fencer("Eli", 3, 2),
+      fencer("Fay", 3, 7),
+      fencer("Gus", 4, 3),
+      fencer("Hal", 4, 6),
+    ]);
+    expect(names("Ann")).toHaveLength(1);
+    expect(names("Bea")).toHaveLength(3);
+  });
+
+  it("keeps a slot pending while both bouts feeding it are unplayed", () => {
+    // 16 fencers, 4 rounds. Bouts 1 and 2 of round 1 are unplayed, so the slot
+    // they feed in round 3 is still to be decided: C1, who won through bouts
+    // 3 and then the round-2 bout, waits in round 3 and doesn't reach the final
+    const names16 = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    const c = bout(1, 3, "C1", "C2", "C1");
+    const d = bout(2, 4, "D1", "D2", "D1");
+    const cd = bout(3, 2, "C1", "D1", "C1");
+    const matchesOf: Record<string, Player["matches"]> = {
+      C1: [c, cd], C2: [c], D1: [d, cd], D2: [d],
+    };
+    const players = names16.flatMap((letter, i) => [
+      fencer(`${letter}1`, i + 1, i + 1, false, matchesOf[`${letter}1`] ?? []),
+      fencer(`${letter}2`, i + 1, 16 - i, false, matchesOf[`${letter}2`] ?? []),
+    ]);
+    renderBracket(players);
+    expect(names("C1")).toHaveLength(3);
+  });
+
   it("advances nobody when both fencers have withdrawn", () => {
     renderBracket([
       fencer("Ann", 1, 1, true),

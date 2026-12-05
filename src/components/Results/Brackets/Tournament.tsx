@@ -200,9 +200,13 @@ export default function Tournament() {
             p = p2;
           }
 
-          // If neither exist, pass undefined
+          // If neither exist yet, the slot stays pending while either bout
+          // is still to be decided; otherwise it is empty (a bye next round)
           if (!p.player) {
-            const res = { player: null, futurePlayer: false };
+            const res = {
+              player: null,
+              futurePlayer: p1.futurePlayer || p2.futurePlayer,
+            };
             advancers.set(i, res);
             return;
           }

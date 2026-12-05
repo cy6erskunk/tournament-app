@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { annulWithdrawnBouts, withdrawnLast } from "./withdrawal";
+import { annulForStandings, annulWithdrawnBouts, withdrawnLast } from "./withdrawal";
 import type { Player } from "@/types/Player";
 import type { MatchRow } from "@/types/MatchTypes";
 
@@ -58,6 +58,31 @@ describe("annulWithdrawnBouts", () => {
 
     expect(players[0].matches).toEqual([ab, ac]);
     expect(players[1].matches).toEqual([ac]);
+  });
+});
+
+describe("annulForStandings", () => {
+  const seeded = (p: Player, n: number): Player => ({
+    ...p,
+    player: { ...p.player, bracket_match: 1, bracket_seed: n },
+  });
+
+  it("annuls the bouts of a fencer who withdrew before being seeded", () => {
+    const players = [seeded(player("A", [ab, ac]), 1), seeded(player("B", [ab, bc]), 2), player("C", [ac, bc], true)];
+
+    expect(annulForStandings(players).map((p) => p.matches)).toEqual([[ab], [ab], []]);
+  });
+
+  it("keeps the bouts of a fencer who withdrew after being seeded", () => {
+    const players = [seeded(player("A", [ab, ac]), 1), seeded(player("B", [ab, bc]), 2), seeded(player("C", [ac, bc], true), 3)];
+
+    expect(annulForStandings(players)).toBe(players);
+  });
+
+  it("annuls before any seeding", () => {
+    const players = [player("A", [ab, ac]), player("C", [ac], true)];
+
+    expect(annulForStandings(players).map((p) => p.matches)).toEqual([[ab], []]);
   });
 });
 

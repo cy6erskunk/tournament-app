@@ -93,8 +93,20 @@ describe("Leaderboard", () => {
     expect(cells[3].textContent).toBe("0W 0L");
   });
 
-  it("keeps the pools results as fenced once the bracket is seeded", () => {
-    mockUseTournamentContext.mockReturnValue(baseContext({ players: withdrawalScenario(true) }));
+  it("keeps annulling the bouts of a fencer who withdrew before seeding", () => {
+    mockUseTournamentContext.mockReturnValue(
+      baseContext({ players: withdrawalScenario("beforeSeeding") }),
+    );
+
+    renderLeaderboard();
+
+    expect(namesIn(screen.getByRole("table"))).toEqual(["Lou", "Kim", "Wes(Withdrawn)"]);
+  });
+
+  it("keeps the pools results as fenced for a fencer who withdrew after seeding", () => {
+    mockUseTournamentContext.mockReturnValue(
+      baseContext({ players: withdrawalScenario("afterSeeding") }),
+    );
 
     renderLeaderboard();
 

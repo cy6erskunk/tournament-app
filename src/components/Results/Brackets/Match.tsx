@@ -58,6 +58,7 @@ export default function Match({ competitors, match, round }: MatchProps) {
       !competitor.player.withdrawn &&
       Boolean(opponent?.player.withdrawn);
     const isWinnerByBye =
+      !competitor.player.withdrawn &&
       round.id === 1 &&
       (match.player1 === null || match.player2 === null) &&
       competitor.player.player_name;

@@ -188,7 +188,7 @@ Round-robin tournaments support multiple pools (groups) of fencers. With two or 
 - Each pool renders its own match table; when only one pool exists, the heading is hidden and the layout is unchanged from the classic view.
 - With two or more pools, the leaderboard and sidebar show one ranking per pool (plus an "Unassigned" section for players without a pool); with a single pool there is one combined ranking as before.
 - An elimination round that follows a pools round can be seeded from that round's results with **Seed bracket from pools round** (admin only, while no player is seeded yet).
-- Admins can mark a fencer as withdrawn (reversible): their pools bouts are annulled for everyone, they get no new bouts, and in the bracket their opponent advances by walkover.
+- Admins can mark a fencer as withdrawn (reversible): if they withdraw before the bracket is seeded, their pools bouts are annulled for everyone; they get no new bouts, and in the bracket their opponent advances by walkover.
 
 ### API Endpoints
 

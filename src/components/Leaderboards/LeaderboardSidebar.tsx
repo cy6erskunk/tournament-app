@@ -4,7 +4,7 @@ import { useTournamentContext } from "@/context/TournamentContext";
 import { LeaderboardBuilder } from "@/helpers/leaderboardSort";
 import { Player } from "@/types/Player";
 import { PoolRow } from "@/database/getPools";
-import { annulWithdrawnBouts, withdrawnLast } from "@/helpers/withdrawal";
+import { annulForStandings, withdrawnLast } from "@/helpers/withdrawal";
 import { TrophyIcon } from "@heroicons/react/24/solid";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -85,14 +85,12 @@ const LeaderboardSidebar = () => {
     [context.rounds, context.activeRound],
   );
 
-  // Until the bracket is seeded, withdrawn fencers' bouts are annulled for
-  // everyone; once seeded, the pools results stand as fenced
+  // Bouts of fencers who withdrew before being seeded are annulled for everyone
   const allPlayers = useMemo(() => {
     const players = context.players.filter(
       (player) => player !== null,
     ) as NonNullable<Player>[];
-    const seeded = players.some((p) => p.player.bracket_seed);
-    return seeded ? players : annulWithdrawnBouts(players);
+    return annulForStandings(players);
   }, [context.players]);
 
   const multiplePools = context.pools.length > 1;

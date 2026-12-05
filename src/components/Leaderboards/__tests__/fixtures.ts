@@ -78,12 +78,20 @@ export function boutBetween(winner: string, loser: string, roundId: number | nul
  * Pool 1 where Wes withdrew: Kim beat Wes three times and lost to Lou twice;
  * Lou lost to Wes twice and beat Kim twice. Counting Wes's bouts, Kim (3/5)
  * leads Lou (2/4); annulled, Lou (2/2) leads Kim (0/2).
+ *
+ * `when`: "unseeded" (no bracket yet), "beforeSeeding" (Kim and Lou seeded,
+ * Wes withdrew first so wasn't), "afterSeeding" (all three seeded).
  */
-export function withdrawalScenario(seeded = false) {
+export function withdrawalScenario(
+  when: "unseeded" | "beforeSeeding" | "afterSeeding" = "unseeded",
+) {
   const kw = [1, 2, 3].map(() => boutBetween("Kim", "Wes"));
   const wl = [1, 2].map(() => boutBetween("Wes", "Lou"));
   const lk = [1, 2].map(() => boutBetween("Lou", "Kim"));
-  const seed = (n: number) => (seeded ? { bracket_match: 1, bracket_seed: n } : {});
+  const seed = (n: number) =>
+    when === "unseeded" || (when === "beforeSeeding" && n === 3)
+      ? {}
+      : { bracket_match: 1, bracket_seed: n };
   const kim = player("Kim", 1, [...kw, ...lk]);
   const lou = player("Lou", 1, [...wl, ...lk]);
   const wes = player("Wes", 1, [...kw, ...wl]);
