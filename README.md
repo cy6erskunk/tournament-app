@@ -178,7 +178,7 @@ This updates `src/types/Kysely.ts` with the new database schema. Custom helper t
 
 ## Multi-Pool Round-Robin Tournaments
 
-Round-robin tournaments support multiple pools (groups) of fencers. All players across pools share a single ranking.
+Round-robin tournaments support multiple pools (groups) of fencers. With two or more pools, each pool is ranked separately.
 
 ### How It Works
 
@@ -186,7 +186,9 @@ Round-robin tournaments support multiple pools (groups) of fencers. All players 
 - Admins click **Manage Pools** to add more pools or reassign players between pools. Pools are named automatically ("Pool 1", "Pool 2", …) — no name input needed.
 - When adding a player to a round-robin tournament, a pool dropdown appears to assign them immediately.
 - Each pool renders its own match table; when only one pool exists, the heading is hidden and the layout is unchanged from the classic view.
-- The leaderboard ranks all players across all pools together.
+- With two or more pools, the leaderboard and sidebar show one ranking per pool (plus an "Unassigned" section for players without a pool); with a single pool there is one combined ranking as before.
+- An elimination round that follows a pools round can be seeded from that round's results with **Seed bracket from pools round** (admin only, while no player is seeded yet).
+- Admins can mark a fencer as withdrawn (reversible): if they withdraw before the bracket is seeded, their pools bouts are annulled for everyone; they get no new bouts, and in the bracket their opponent advances by walkover.
 
 ### API Endpoints
 

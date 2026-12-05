@@ -1,0 +1,122 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { Player as PlayerRow } from "./Player";
+import type { Player } from "@/types/Player";
+
+vi.mock("@/actions/tournaments", () => ({
+  removeTournamentPlayer: vi.fn(),
+  setTournamentPlayerWithdrawn: vi.fn(),
+}));
+
+let role: string | null = "admin";
+vi.mock("@/context/UserContext", () => ({
+  useUserContext: () => ({ user: role ? { role, username: "u" } : null }),
+}));
+
+const context = {
+  players: [] as (Player | null)[],
+  setPlayers: vi.fn(),
+  activeRound: 1,
+  rounds: [{ id: 5, tournament_id: 1, round_order: 1, type: "pools" }],
+};
+vi.mock("@/context/TournamentContext", () => ({
+  useTournamentContext: () => context,
+}));
+
+const messages = {
+  Leaderboard: {
+    withdrawn: "Withdrawn",
+    markWithdrawn: "Mark as withdrawn",
+    reinstate: "Reinstate",
+    remove: "Remove",
+    add: "Add",
+    winShort: "V",
+    lossShort: "L",
+  },
+};
+
+const fencer = (name: string, withdrawn = false): Player => ({
+  player: { player_name: name, tournament_id: 1, bracket_match: null, bracket_seed: null, pool_id: null, withdrawn },
+  matches: [],
+});
+
+function renderRow(player: Player, isAuthenticated = true, openModal = vi.fn()) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <table>
+        <tbody>
+          <PlayerRow
+            player={player}
+            nthRow={0}
+            openModal={openModal}
+            openEditModal={vi.fn()}
+            isAuthenticated={isAuthenticated}
+          />
+        </tbody>
+      </table>
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("RoundRobin/Player — withdrawn fencers", () => {
+  const ann = fencer("Ann");
+  const wes = fencer("Wes", true);
+  const bob = fencer("Bob");
+
+  beforeEach(() => {
+    role = "admin";
+    context.players = [ann, wes, bob];
+  });
+
+  it("marks a withdrawn fencer and offers no new bouts for them", () => {
+    renderRow(wes);
+    expect(screen.getByText("Wes").className).toContain("line-through");
+    expect(screen.getByText("(Withdrawn)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add Wes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Wes vs\. / })).toBeNull();
+    expect(screen.getByRole("button", { name: "Reinstate: Wes" })).toBeTruthy();
+  });
+
+  it("offers no bout against a withdrawn opponent", () => {
+    renderRow(ann);
+    expect(screen.getByText("Ann").className).not.toContain("line-through");
+    expect(screen.queryByText("(Withdrawn)")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add Ann" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ann vs. Bob" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ann vs. Wes" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mark as withdrawn: Ann" })).toBeTruthy();
+  });
+
+  it("shows no withdraw toggle to non-admins", () => {
+    role = "user";
+    renderRow(ann);
+    expect(screen.queryByRole("button", { name: /withdrawn|Reinstate/ })).toBeNull();
+  });
+
+  it("offers no new bouts to a visitor who isn't logged in", () => {
+    role = null;
+    const openModal = vi.fn();
+    const { container } = renderRow(ann, false, openModal);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    container.querySelectorAll("td").forEach((td) => fireEvent.click(td));
+    expect(openModal).not.toHaveBeenCalled();
+  });
+
+  it("opens a new bout from an empty cell, but not against a withdrawn opponent", () => {
+    const openModal = vi.fn();
+    renderRow(ann, true, openModal);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ann vs. Bob" }).closest("td")!);
+    expect(openModal).toHaveBeenCalledTimes(1);
+    expect(openModal).toHaveBeenCalledWith(ann, bob);
+
+    // Cells in column order: Ann (self), Wes, Bob; click Wes's
+    const row = screen.getByText("Ann").closest("tr")!;
+    const bobCell = screen.getByRole("button", { name: "Ann vs. Bob" }).closest("td")!;
+    const wesCell = bobCell.previousElementSibling as HTMLElement;
+    expect(row.contains(wesCell)).toBe(true);
+    fireEvent.click(wesCell);
+    expect(openModal).toHaveBeenCalledTimes(1);
+  });
+});

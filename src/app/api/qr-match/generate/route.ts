@@ -3,6 +3,7 @@ import { generateQRMatchData } from "@/helpers/generateMatchId";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
 import { db } from "@/database/database";
+import { getWithdrawnPlayers } from "@/database/setPlayerWithdrawn";
 
 interface GenerateQRRequest {
   player1: string;
@@ -47,6 +48,17 @@ export async function POST(request: Request) {
   if (!tournament) {
     return new Response(`Tournament not found`, {
       status: 404,
+    });
+  }
+
+  // Withdrawn fencers can't continue
+  const withdrawn = await getWithdrawnPlayers(tournamentId, [player1, player2]);
+  if (!withdrawn.success) {
+    return new Response(withdrawn.error, { status: 500 });
+  }
+  if (withdrawn.value.length) {
+    return new Response(`Withdrawn: ${withdrawn.value.join(", ")}`, {
+      status: 409,
     });
   }
 

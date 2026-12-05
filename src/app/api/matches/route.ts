@@ -1,6 +1,7 @@
 import { addMatch } from "@/database/addMatch";
 import { deleteMatch } from "@/database/deleteMatch";
 import { updateMatch } from "@/database/updateMatch";
+import { getWithdrawnPlayers } from "@/database/setPlayerWithdrawn";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
 import { NewMatch } from "@/types/MatchTypes";
@@ -31,6 +32,20 @@ export async function POST(request: Request) {
   if (data.value.winner === null) {
     return new Response(`Winner cannot be null`, {
       status: 400,
+    });
+  }
+
+  // Withdrawn fencers can't continue
+  const withdrawn = await getWithdrawnPlayers(data.value.tournament_id, [
+    data.value.player1,
+    data.value.player2,
+  ]);
+  if (!withdrawn.success) {
+    return new Response(withdrawn.error, { status: 500 });
+  }
+  if (withdrawn.value.length) {
+    return new Response(`Withdrawn: ${withdrawn.value.join(", ")}`, {
+      status: 409,
     });
   }
 

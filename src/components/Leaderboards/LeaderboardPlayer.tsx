@@ -62,9 +62,9 @@ export function LeaderboardPlayer({ player, nthRow }: PlayerProps) {
       className={`*:p-4 *:text-center odd:bg-white even:bg-blue-50 *:border *:border-slate-400 ${player.matches.length < 2 ? "text-slate-600" : "text-black"}`}
     >
       <td className="relative">
-        <p>{nthRow + 1}.</p>
+        <p>{player.player.withdrawn ? "–" : `${nthRow + 1}.`}</p>
         {/* trophy icons to top 3 */}
-        {nthRow < 3 && (
+        {!player.player.withdrawn && nthRow < 3 && (
           <div className="absolute inset-y-0 left-6 flex items-center justify-center w-full">
             <TrophyIcon
               className={`w-6 h-6 ${nthRow === 0
@@ -77,7 +77,12 @@ export function LeaderboardPlayer({ player, nthRow }: PlayerProps) {
           </div>
         )}
       </td>
-      <td className="font-semibold">{player.player.player_name}</td>
+      <td className="font-semibold">
+        {player.player.player_name}
+        {player.player.withdrawn && (
+          <span className="ml-2 text-sm font-normal text-slate-500">({t("withdrawn")})</span>
+        )}
+      </td>
 
       {/* calculate win percentage based on matches associated with player */}
       <td>{winPercentage(player).toFixed(0) + "%"}</td>

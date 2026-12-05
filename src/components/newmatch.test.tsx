@@ -60,6 +60,7 @@ describe('AddMatch - Priority Wins', () => {
       bracket_match: null,
       bracket_seed: null,
       pool_id: null,
+      withdrawn: false,
     },
     matches: [],
   };
@@ -70,6 +71,7 @@ describe('AddMatch - Priority Wins', () => {
       bracket_match: null,
       bracket_seed: null,
       pool_id: null,
+      withdrawn: false,
     },
     matches: [],
   };
@@ -405,3 +407,25 @@ describe('AddMatch - Priority Wins', () => {
     });
   });
 });
+
+describe('AddMatch - withdrawn fencers', () => {
+  const fencer = (name: string, withdrawn = false): Player => ({
+    player: { player_name: name, tournament_id: 1, bracket_match: null, bracket_seed: null, pool_id: null, withdrawn },
+    matches: [],
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockTournamentContext.players = [fencer('Alice'), fencer('Bob'), fencer('Wes', true)];
+  });
+
+  const options = (container: HTMLElement, list: string) =>
+    Array.from(container.querySelectorAll(`#${list} option`)).map((o) => o.getAttribute('value'));
+
+  it('offers withdrawn fencers neither as player 1 nor as opponent', () => {
+    const { container } = render(<AddMatch closeModal={vi.fn()} />);
+    expect(options(container, 'player1list')).toEqual(['Alice', 'Bob']);
+    expect(options(container, 'player2list')).toEqual(['Alice', 'Bob']);
+  });
+});
+

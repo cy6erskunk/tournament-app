@@ -38,6 +38,7 @@ export interface TournamentPlayers {
   player_name: string;
   tournament_id: number;
   pool_id: number | null;
+  withdrawn: Generated<boolean>;
 }
 
 export interface Pools {

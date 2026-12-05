@@ -4,6 +4,7 @@ import { deleteMatch } from '@/database/deleteMatch';
 import { addMatch } from '@/database/addMatch';
 import { updateMatch } from '@/database/updateMatch';
 import { getSession } from '@/helpers/getsession';
+import { getWithdrawnPlayers } from '@/database/setPlayerWithdrawn';
 
 // Mock dependencies
 vi.mock('@/database/deleteMatch', () => ({
@@ -16,6 +17,9 @@ vi.mock('@/database/updateMatch', () => ({
     updateMatch: vi.fn(),
 }));
 
+vi.mock('@/database/setPlayerWithdrawn', () => ({
+    getWithdrawnPlayers: vi.fn(async () => ({ success: true, value: [] })),
+}));
 vi.mock('@/helpers/getsession', () => ({
     getSession: vi.fn(),
 }));
@@ -186,6 +190,36 @@ describe('POST /api/matches', () => {
             match: 1,
             winner: "TEST"
         }));
+        expect(getWithdrawnPlayers).toHaveBeenCalledWith(2, ["TEST", "TEST2"]);
+    });
+
+    const adminPost = () => {
+        (getSession as any).mockResolvedValue({
+            success: true,
+            value: { name: 'admin', role: 'admin' }
+        });
+        return POST(new Request('http://localhost/api/matches', {
+            method: 'POST',
+            body: JSON.stringify({
+                match: 1, player1: "TEST", player1_hits: 5, player2: "TEST2",
+                player2_hits: 0, winner: "TEST", tournament_id: 2, round: 1
+            }),
+        }));
+    };
+
+    it('rejects a bout with a withdrawn fencer (409)', async () => {
+        vi.mocked(getWithdrawnPlayers).mockResolvedValueOnce({ success: true, value: ["TEST2"] });
+        const response = await adminPost();
+        expect(response.status).toBe(409);
+        expect(await response.text()).toBe("Withdrawn: TEST2");
+        expect(addMatch).not.toHaveBeenCalled();
+    });
+
+    it('fails (500) when the withdrawal check fails', async () => {
+        vi.mocked(getWithdrawnPlayers).mockResolvedValueOnce({ success: false, error: "db down" });
+        const response = await adminPost();
+        expect(response.status).toBe(500);
+        expect(addMatch).not.toHaveBeenCalled();
     });
 });
 

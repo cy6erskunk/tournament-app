@@ -5,6 +5,7 @@ import { useTournamentContext } from "@/context/TournamentContext";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { useUserContext } from "@/context/UserContext";
+import { WithdrawButton } from "@/components/WithdrawButton";
 
 interface PlayerProps {
   player: Player;
@@ -95,6 +96,9 @@ export function Player({
         >
           <TrashIcon className="h-5 w-5 text-white" />
         </button>
+        <div className="mt-1">
+          <WithdrawButton player={player} />
+        </div>
       </td>
     );
   };
@@ -151,17 +155,24 @@ export function Player({
           context.activeRound === 1 ? "bg-blue-50" : "bg-violet-50"
         } font-semibold sticky left-0 z-10 outline outline-1 outline-slate-500`}
       >
-        {player.player.player_name}
+        <span className={player.player.withdrawn ? "line-through text-slate-500" : ""}>
+          {player.player.player_name}
+        </span>
+        {player.player.withdrawn && (
+          <span className="block text-xs font-normal text-slate-500">({t("withdrawn")})</span>
+        )}
       </td>
       {isAuthenticated && (
         <td>
-          <button
-            type="button"
-            aria-label={`${t("add")} ${player.player.player_name}`}
-            onClick={() => openModal(player)}
-          >
-            <PlusCircleIcon className="h-8 w-8 text-blue-700" />
-          </button>
+          {!player.player.withdrawn && (
+            <button
+              type="button"
+              aria-label={`${t("add")} ${player.player.player_name}`}
+              onClick={() => openModal(player)}
+            >
+              <PlusCircleIcon className="h-8 w-8 text-blue-700" />
+            </button>
+          )}
         </td>
       )}
       {getRemovePlayerButton()}
@@ -192,13 +203,19 @@ export function Player({
 
         // Early return if no match data found between players
         if (!matchData) {
+          // No new bouts for a withdrawn fencer
+          const canAdd =
+            isAuthenticated &&
+            !isHighlighted &&
+            !player.player.withdrawn &&
+            !opponent.player.withdrawn;
           return (
             <td
-              className={isHighlighted ? "bg-gray-600" : isAuthenticated ? "group" : ""}
-              onClick={() => isAuthenticated && !isHighlighted && openModal(player, opponent)}
+              className={isHighlighted ? "bg-gray-600" : canAdd ? "group" : ""}
+              onClick={() => canAdd && openModal(player, opponent)}
               key={key}
             >
-              {isAuthenticated && (
+              {canAdd && (
                 <button
                   type="button"
                   className="invisible group-hover:visible"

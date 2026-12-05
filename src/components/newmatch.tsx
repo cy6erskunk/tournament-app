@@ -32,6 +32,8 @@ const AddMatch = ({
 
   const getOpponent = (opp: Player | null) => {
     if (!opp) return null;
+    // Withdrawn fencers can't continue
+    if (opp.player.withdrawn) return null;
 
     const playerName = player?.player.player_name;
     const opponentName = opp.player.player_name;
@@ -361,7 +363,7 @@ const AddMatch = ({
                   />
                   <datalist id="player1list">
                     {context.players.map((player) =>
-                      player ? (
+                      player && !player.player.withdrawn ? (
                         <option
                           key={player.player.player_name}
                           value={player.player.player_name}

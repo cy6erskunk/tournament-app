@@ -4,6 +4,7 @@ import { getQRMatch, removeQRMatch } from "@/database/addQRMatch";
 import { QRMatchResult } from "@/types/QRMatch";
 import { jsonParser } from "@/helpers/jsonParser";
 import { db } from "@/database/database";
+import { getWithdrawnPlayers } from "@/database/setPlayerWithdrawn";
 import { validateSubmitter } from "@/helpers/validateSubmitter";
 import { QRMatchSubmissionSchema } from "@/validation/qrMatchValidation";
 
@@ -101,6 +102,24 @@ export async function POST(request: Request) {
   }
 
   const submitterToken = submitterValidation.submitterToken;
+
+  // A fencer may have withdrawn after the QR code was generated
+  const withdrawn = await getWithdrawnPlayers(matchData.tournament_id, [
+    matchData.player1,
+    matchData.player2,
+  ]);
+  if (!withdrawn.success) {
+    return new Response(withdrawn.error, {
+      status: 500,
+      headers: getCorsHeaders(),
+    });
+  }
+  if (withdrawn.value.length) {
+    return new Response(`Withdrawn: ${withdrawn.value.join(", ")}`, {
+      status: 409,
+      headers: getCorsHeaders(),
+    });
+  }
 
   // Check if this is a new match or an update to existing match
   // Prepare audit trail data upfront to avoid race conditions

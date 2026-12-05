@@ -4,6 +4,7 @@ import { addQRMatch } from '@/database/addQRMatch';
 import { generateQRMatchData } from '@/helpers/generateMatchId';
 import { getSession } from '@/helpers/getsession';
 import { db } from '@/database/database';
+import { getWithdrawnPlayers } from '@/database/setPlayerWithdrawn';
 
 // Mock dependencies
 vi.mock('@/database/addQRMatch', () => ({
@@ -18,6 +19,9 @@ vi.mock('@/helpers/getsession', () => ({
   getSession: vi.fn(),
 }));
 
+vi.mock('@/database/setPlayerWithdrawn', () => ({
+  getWithdrawnPlayers: vi.fn(async () => ({ success: true, value: [] })),
+}));
 vi.mock('@/database/database', () => ({
   db: {
     selectFrom: vi.fn(),
@@ -150,6 +154,38 @@ describe('POST /api/qr-match/generate - Admin Authorization', () => {
       match: 1,
       round_id: null,
     });
+    expect(getWithdrawnPlayers).toHaveBeenCalledWith(1, ['Player One', 'Player Two']);
+  });
+
+  const adminGenerate = () => {
+    (getSession as any).mockResolvedValue({ success: true, value: { role: 'admin', userId: 1 } });
+    (db.selectFrom as any).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          executeTakeFirst: vi.fn().mockResolvedValue({ require_submitter_identity: false }),
+        }),
+      }),
+    });
+    return POST(new Request('http://localhost/api/qr-match/generate', {
+      method: 'POST',
+      body: JSON.stringify({ player1: 'Player One', player2: 'Player Two', tournamentId: 1, match: 1 }),
+    }));
+  };
+
+  it('should return 409 when a fencer has withdrawn', async () => {
+    vi.mocked(getWithdrawnPlayers).mockResolvedValueOnce({ success: true, value: ['Player One'] });
+    const response = await adminGenerate();
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe('Withdrawn: Player One');
+    expect(generateQRMatchData).not.toHaveBeenCalled();
+    expect(addQRMatch).not.toHaveBeenCalled();
+  });
+
+  it('should return 500 when the withdrawal check fails', async () => {
+    vi.mocked(getWithdrawnPlayers).mockResolvedValueOnce({ success: false, error: 'db down' });
+    const response = await adminGenerate();
+    expect(response.status).toBe(500);
+    expect(addQRMatch).not.toHaveBeenCalled();
   });
 
   it('should return 404 when tournament is not found (admin user)', async () => {

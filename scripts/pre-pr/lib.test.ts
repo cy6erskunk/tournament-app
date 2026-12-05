@@ -16,7 +16,7 @@ import {
   splitCommands,
   writeMarker,
 } from "./lib.mjs";
-import { isMutable, selectFiles, summarizeReport } from "./mutation.mjs";
+import { isMutable, selectFiles, summarizeReport, toMutatePattern } from "./mutation.mjs";
 import { gitEnv, makeRepo, type TestRepo } from "./__tests__/testRepo";
 
 const pushes = (cmd: string) => classifyCommand(cmd).pushes;
@@ -402,6 +402,30 @@ describe("selectFiles", () => {
     expect(
       selectFiles({ explicit: [], changed: ["src/a.ts", "package.json", "src/missing.ts", "scripts/x.mjs"], exists }),
     ).toEqual({ files: ["src/a.ts", "scripts/x.mjs"], rejected: [], skipped: ["package.json", "src/missing.ts"] });
+  });
+});
+
+describe("toMutatePattern", () => {
+  const route = "src/app/api/t/[tournamentId]/s/[poolsRoundId]/route.ts";
+
+  it("wraps glob characters in one-character classes", () => {
+    expect(toMutatePattern(route)).toBe("src/app/api/t/[[]tournamentId[]]/s/[[]poolsRoundId[]]/route.ts");
+    expect(toMutatePattern("a*b?c{d}(e)")).toBe("a[*]b[?]c[{]d[}][(]e[)]");
+  });
+
+  it("leaves plain paths unchanged", () => {
+    expect(toMutatePattern("src/helpers/leaderboardSort.ts")).toBe("src/helpers/leaderboardSort.ts");
+  });
+
+  it("matches exactly the original file with Stryker's own file matcher", async () => {
+    const { FileMatcher } = await import(
+      "../../node_modules/@stryker-mutator/core/dist/src/config/file-matcher.js"
+    );
+    const matcher = new FileMatcher(toMutatePattern(route), false);
+    expect(matcher.matches(route)).toBe(true);
+    expect(matcher.matches("src/app/api/t/t/s/p/route.ts")).toBe(false);
+    // Unescaped, the brackets are character classes and the file is skipped
+    expect(new FileMatcher(route, false).matches(route)).toBe(false);
   });
 });
 

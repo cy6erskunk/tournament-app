@@ -50,7 +50,10 @@ export default function Tournament() {
 
   const getMatchByPlayer = (player: Player, round: Round) => {
     return round.matches.find(
-      (match) => match.player1 === player || match.player2 === player,
+      // By name: the bracket works on copies of the context's players
+      (match) =>
+        match.player1?.player.player_name === player.player.player_name ||
+        match.player2?.player.player_name === player.player.player_name,
     );
   };
 
@@ -197,20 +200,42 @@ export default function Tournament() {
             p = p2;
           }
 
-          // If neither exist, pass undefined
+          // If neither exist yet, the slot stays pending while either bout
+          // is still to be decided; otherwise it is empty (a bye next round)
           if (!p.player) {
-            const res = { player: null, futurePlayer: false };
+            const res = {
+              player: null,
+              futurePlayer: p1.futurePlayer || p2.futurePlayer,
+            };
             advancers.set(i, res);
             return;
           }
 
+          // Bye: the lone fencer advances, unless they have withdrawn
           if (!p1.futurePlayer || !p2.futurePlayer) {
-            advancers.set(i, p);
+            advancers.set(
+              i,
+              p.player.player.withdrawn ? { player: null, futurePlayer: false } : p,
+            );
             return;
           }
 
           // Tries to find if the players have a match between them
           const match = getMatchByPlayer(p.player, round);
+
+          // A bout already fenced stands. Otherwise, if a fencer has withdrawn,
+          // their opponent advances by walkover (both withdrawn: nobody does)
+          if (!match?.winner && p1.player && p2.player) {
+            const w1 = p1.player.player.withdrawn;
+            const w2 = p2.player.player.withdrawn;
+            if (w1 || w2) {
+              advancers.set(
+                i,
+                w1 && w2 ? { player: null, futurePlayer: false } : w1 ? p2 : p1,
+              );
+              return;
+            }
+          }
 
           // If no match found, don't advance either player
           if (!match) {
@@ -247,6 +272,36 @@ export default function Tournament() {
     [buildRound],
   );
 
+  // Seed this elimination round from the results of a preceding pools round
+  async function seedFromPools(poolsRoundId: number) {
+    if (context.loading || !context.tournament) return;
+
+    context.setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/tournament/${context.tournament.id}/seed-from-pools/${poolsRoundId}`,
+        { method: "POST" },
+      );
+
+      if (!res.ok) {
+        context.setLoading(false);
+        return;
+      }
+
+      const players = jsonParser<Player[]>(await res.text());
+      if (!players.success) {
+        context.setLoading(false);
+        return;
+      }
+
+      context.setPlayers(players.value);
+    } catch (error) {
+      console.error(error);
+    }
+
+    context.setLoading(false);
+  }
+
   // Seed this tournament based on another tournament
   async function seedTournament(tournamentId: number) {
     if (context.loading) return;
@@ -282,9 +337,38 @@ export default function Tournament() {
     context.setLoading(false);
   }
 
+  // An elimination round that follows a pools round is seeded only from the
+  // last pools round before it, and only when an admin explicitly does so.
+  const precedingPoolsRound = useMemo(() => {
+    const activeRoundData = context.rounds.find(
+      (r) => r.round_order === context.activeRound,
+    );
+    if (activeRoundData?.type !== "elimination") return undefined;
+    return context.rounds
+      .filter((r) => r.type === "pools" && r.round_order < activeRoundData.round_order)
+      .sort((a, b) => b.round_order - a.round_order)[0];
+  }, [context.rounds, context.activeRound]);
+  const alreadySeeded = context.players.some((p) => p?.player.bracket_seed);
+  // Same rule as the seed/[currentId] route: once any elimination round follows
+  // a pools round, the bracket can't be seeded from another tournament
+  const poolsBeforeElimination = useMemo(
+    () =>
+      context.rounds.some(
+        (pools) =>
+          pools.type === "pools" &&
+          context.rounds.some(
+            (elim) => elim.type === "elimination" && elim.round_order > pools.round_order,
+          ),
+      ),
+    [context.rounds],
+  );
+
   const tournament = useMemo(() => {
     if (context.loading) return [];
     if (!context.tournament) return [];
+    // Until it is seeded from the pools round, don't invent a draw from the
+    // player list: show an empty bracket
+    if (precedingPoolsRound && !alreadySeeded) return [];
 
     // Find the active round's DB id to scope match lookup.
     const activeRoundId = context.rounds.find(
@@ -378,6 +462,8 @@ export default function Tournament() {
     context.loading,
     context.activeRound,
     context.rounds,
+    precedingPoolsRound,
+    alreadySeeded,
   ]);
 
   useEffect(() => {
@@ -406,7 +492,7 @@ export default function Tournament() {
       </div>
 
       {/* select seed from any tournament */}
-      {!context.players.length && account.user?.role === "admin" ? (
+      {!context.players.length && !poolsBeforeElimination && account.user?.role === "admin" ? (
         <div className="container mx-auto w-full space-y-5">
           <h1 className="text-2xl font-bold">{t("selectseed")}</h1>
           {seedTournaments.length > 0 ? (
@@ -430,6 +516,19 @@ export default function Tournament() {
           ) : (
             <p>{t("noRRtournamentsfound")}</p>
           )}
+        </div>
+      ) : null}
+
+      {/* seed elimination bracket from preceding pools round */}
+      {precedingPoolsRound && !alreadySeeded && account.user?.role === "admin" ? (
+        <div className="container mx-auto w-full space-y-5">
+          <button
+            type="button"
+            className="py-4 px-6 rounded-md shadow-xs border border-black hover:bg-gray-100"
+            onClick={() => seedFromPools(precedingPoolsRound.id)}
+          >
+            {t("seedFromPools")}
+          </button>
         </div>
       ) : null}
 

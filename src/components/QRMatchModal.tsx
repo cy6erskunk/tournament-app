@@ -78,6 +78,8 @@ export default function QRMatchModal({ closeModal, player1, player2 }: QRMatchMo
       null;
     return context.players.filter(player => {
       if (!player || player.player.player_name === selectedPlayer) return false;
+      // Withdrawn fencers can't continue
+      if (player.player.withdrawn) return false;
 
       // Check if players have already played against each other in current round
       const playerMatches = player.matches.filter(match => match.round_id === activeRoundId);
@@ -117,7 +119,7 @@ export default function QRMatchModal({ closeModal, player1, player2 }: QRMatchMo
                 >
                   <option value="">Select Player 1</option>
                   {context.players.map((player) =>
-                    player ? (
+                    player && !player.player.withdrawn ? (
                       <option key={player.player.player_name} value={player.player.player_name}>
                         {player.player.player_name}
                       </option>

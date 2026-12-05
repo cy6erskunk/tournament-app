@@ -8,6 +8,7 @@ import {
   getTournamentsForSeeding,
   createTournament,
   removeTournamentPlayer,
+  setTournamentPlayerWithdrawn,
 } from "./tournaments";
 import { getPlayer } from "./players";
 import { getSession } from "@/helpers/getsession";
@@ -17,6 +18,7 @@ import * as poolsDb from "@/database/getPools";
 import * as roundsDb from "@/database/getRounds";
 import * as addTournamentDb from "@/database/addTournament";
 import * as removePlayerDb from "@/database/removeTournamentPlayer";
+import * as withdrawalDb from "@/database/setPlayerWithdrawn";
 import * as playersDb from "@/database/getPlayers";
 import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 
@@ -36,6 +38,10 @@ vi.mock("@/database/removeTournamentPlayer", () => ({
   removeTournamentPlayer: vi.fn(),
 }));
 vi.mock("@/database/getPlayers", () => ({ getPlayer: vi.fn() }));
+vi.mock("@/database/setPlayerWithdrawn", () => ({
+  setPlayerWithdrawn: vi.fn(),
+  getWithdrawnPlayers: vi.fn(),
+}));
 
 const UNAUTHORIZED = { success: false, error: "Unauthorized" };
 const INVALID = { success: false, error: "Invalid input" };
@@ -195,6 +201,11 @@ describe("admin-only actions", () => {
       db: () => removePlayerDb.removeTournamentPlayer,
     },
     {
+      name: "setTournamentPlayerWithdrawn",
+      call: () => setTournamentPlayerWithdrawn(ID, "Alice", true),
+      db: () => withdrawalDb.setPlayerWithdrawn,
+    },
+    {
       name: "getTournamentsForSeeding",
       call: () => getTournamentsForSeeding(),
       db: () => tournamentsDb.getTournamentsForSeeding,
@@ -271,6 +282,31 @@ describe("admin-only actions", () => {
       ).toEqual(INVALID);
     }
     expect(addTournamentDb.createTournament).not.toHaveBeenCalled();
+  });
+
+  it("passes the tournament, fencer and flag to setPlayerWithdrawn", async () => {
+    loggedInAs("admin");
+    vi.mocked(withdrawalDb.setPlayerWithdrawn).mockResolvedValue(ok(false));
+
+    await setTournamentPlayerWithdrawn(ID, "Alice", false);
+
+    expect(withdrawalDb.setPlayerWithdrawn).toHaveBeenCalledWith(ID, "Alice", false);
+  });
+
+  it("rejects malformed setTournamentPlayerWithdrawn arguments", async () => {
+    loggedInAs("admin");
+    for (const args of [
+      ["7", "Alice", true],
+      [ID, "", true],
+      [ID, "Alice", "yes"],
+      [ID, "Alice", undefined],
+      [-1, "Alice", true],
+    ]) {
+      expect(
+        await (setTournamentPlayerWithdrawn as (...a: unknown[]) => unknown)(...args),
+      ).toEqual(INVALID);
+    }
+    expect(withdrawalDb.setPlayerWithdrawn).not.toHaveBeenCalled();
   });
 
   it("rejects malformed removeTournamentPlayer arguments", async () => {

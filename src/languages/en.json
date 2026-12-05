@@ -89,7 +89,10 @@
     "lossShort": "L",
     "remove": "Remove",
     "sortAscending": "sorted ascending",
-    "sortDescending": "sorted descending"
+    "sortDescending": "sorted descending",
+    "withdrawn": "Withdrawn",
+    "markWithdrawn": "Mark as withdrawn",
+    "reinstate": "Reinstate"
   },
   "Logout": {
     "logout": "Logout",
@@ -176,7 +179,8 @@
   },
   "Brackets": {
     "selectseed": "Select match order from tournament",
-    "noRRtournamentsfound": "No tournaments found"
+    "noRRtournamentsfound": "No tournaments found",
+    "seedFromPools": "Seed bracket from pools round"
   },
   "BulkEntry": {
     "title": "DT Results Entry",

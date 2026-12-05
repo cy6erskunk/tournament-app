@@ -89,7 +89,10 @@
     "lossShort": "H",
     "remove": "Poista",
     "sortAscending": "nouseva järjestys",
-    "sortDescending": "laskeva järjestys"
+    "sortDescending": "laskeva järjestys",
+    "withdrawn": "Keskeyttänyt",
+    "markWithdrawn": "Merkitse keskeyttäneeksi",
+    "reinstate": "Palauta kilpailuun"
   },
   "Logout": {
     "logout": "Kirjaudu ulos",
@@ -176,7 +179,8 @@
   },
   "Brackets": {
     "selectseed": "Valitse ottelujärjestys turnauksesta",
-    "noRRtournamentsfound": "Ei turnauksia löydetty"
+    "noRRtournamentsfound": "Ei turnauksia löydetty",
+    "seedFromPools": "Laske sijoitukset poolikierroksesta"
   },
   "BulkEntry": {
     "title": "DT Tulosten Syöttö",

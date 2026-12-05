@@ -79,9 +79,10 @@ export default function BulkMatchEntry({ closeModal }: BulkMatchEntryProps) {
   // Track draw that needs priority selection
   const [pendingDraw, setPendingDraw] = useState<DrawMatch | null>(null);
 
-  // Build list of valid players - memoize to avoid infinite loops
+  // Build list of valid players - memoize to avoid infinite loops.
+  // Withdrawn fencers can't continue, so they get no new bouts
   const players = useMemo(
-    () => context.players.filter((p): p is Player => p !== null),
+    () => context.players.filter((p): p is Player => p !== null && !p.player.withdrawn),
     [context.players]
   );
 
