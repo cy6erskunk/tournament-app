@@ -146,6 +146,41 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
     expect(getTournamentPlayers).not.toHaveBeenCalled();
   });
 
+  it("returns 400 when the pools round is not followed by an elimination round", async () => {
+    // pools(1) → pools(2) → elimination(3): only pools(2) may seed the bracket
+    vi.mocked(getRounds).mockResolvedValue({
+      success: true,
+      value: [
+        { id: 4, tournament_id: TID, round_order: 1, type: "pools" as const },
+        { id: POOLS_ROUND, tournament_id: TID, round_order: 2, type: "pools" as const },
+        { id: ELIM_ROUND, tournament_id: TID, round_order: 3, type: "elimination" as const },
+      ],
+    });
+    vi.mocked(getTournamentPlayers).mockResolvedValue({
+      success: true,
+      value: [
+        player("A", [bout("A", true, 4), bout("A", true, 4)]),
+        player("B", [bout("B", false, 4), bout("B", false, 4)]),
+      ],
+    });
+
+    const earlier = await POST(request(), params(`${TID}`, "4"));
+    expect(earlier.status).toBe(400);
+    expect(getTournamentPlayers).not.toHaveBeenCalled();
+
+    const last = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+    expect(last.status).toBe(200);
+  });
+
+  it("returns 400 when no elimination round follows the pools round", async () => {
+    vi.mocked(getRounds).mockResolvedValue({ success: true, value: [rounds[0]] });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(400);
+    expect(getTournamentPlayers).not.toHaveBeenCalled();
+  });
+
   it("returns 400 when players cannot be fetched", async () => {
     vi.mocked(getTournamentPlayers).mockResolvedValue({ success: false, error: "db down" });
 

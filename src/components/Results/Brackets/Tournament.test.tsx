@@ -453,6 +453,28 @@ describe("Brackets/Tournament — seed from pools round", () => {
     return screen.queryByText("Seed bracket from pools round");
   }
 
+  it("shows an empty bracket until the elimination round is seeded from the pools round", () => {
+    renderSeedView({});
+    expect(screen.queryByText("Alice")).toBeNull();
+    expect(screen.queryByText("Bob")).toBeNull();
+  });
+
+  it("shows the bracket once players are seeded", () => {
+    renderSeedView({
+      players: [
+        { ...aliceWithPoolMatch, player: { ...aliceWithPoolMatch.player, bracket_match: 1, bracket_seed: 1 } },
+        { ...bobWithPoolMatch, player: { ...bobWithPoolMatch.player, bracket_match: 1, bracket_seed: 2 } },
+      ],
+    });
+    expect(screen.getByText("Alice")).toBeTruthy();
+    expect(screen.getByText("Bob")).toBeTruthy();
+  });
+
+  it("does not offer seeding from another tournament when a pools round precedes the elimination round", () => {
+    renderSeedView({ players: [] });
+    expect(screen.queryByText("Select a tournament to seed from")).toBeNull();
+  });
+
   it("does not show the button when the active round is itself a pools round", () => {
     const pools2 = { id: 7, tournament_id: 1, round_order: 2, type: "pools" };
     expect(renderSeedView({ rounds: [poolsRound, pools2] })).toBeNull();

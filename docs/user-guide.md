@@ -107,7 +107,7 @@ One `elimination` round. Players are seeded based on results from a previous tou
 
 ### Pools + Elimination (common club championship format)
 
-Run pool round(s) first, then seed an elimination bracket from the standings. Within one tournament, add a `pools` round followed by an `elimination` round; on the elimination round an admin clicks **Seed bracket from pools round** to seed the bracket from the most recent preceding pools round. Players are ranked as on a single combined leaderboard for that round (fewer than 2 bouts last, then win %, then hit index), across all pools. Alternatively, create two separate tournaments — a round-robin for the group stage and a brackets tournament for the finals — and use the seeding tool to transfer results.
+Run pool round(s) first, then seed an elimination bracket from the standings. Within one tournament, add a `pools` round followed by an `elimination` round; on the elimination round an admin clicks **Seed bracket from pools round** to seed the bracket from the most recent preceding pools round. Until then the bracket stays empty, and seeding from another tournament isn't offered. Players are ranked as on a single combined leaderboard for that round (fewer than 2 bouts last, then win %, then hit index), across all pools. Alternatively, create two separate tournaments — a round-robin for the group stage and a brackets tournament for the finals — and use the seeding tool to transfer results.
 
 ---
 

@@ -225,6 +225,8 @@ Generate bracket seeding from a completed tournament's results.
 - `tournamentId`: Source tournament (results to seed from)
 - `currentId`: Target bracket tournament
 
+Refuses (`400`) if the target tournament has a `pools` round: such a tournament is seeded from its own pools round (`seed-from-pools`).
+
 **Logic**:
 1. Fetches all players and matches from the source tournament
 2. Sorts players by win percentage (descending)
@@ -246,12 +248,12 @@ Seed the bracket of an elimination round from the results of a pools round in th
 - `poolsRoundId`: A `pools` round of that tournament
 
 **Logic**:
-1. Checks that `poolsRoundId` belongs to the tournament and is a `pools` round
+1. Checks that `poolsRoundId` belongs to the tournament, is a `pools` round, and is the last pools round before an elimination round (the round right after it is `elimination`)
 2. Ranks all tournament players across pools on that round's bouts only, using the leaderboard's percentage order: players with fewer than 2 bouts last, then win percentage, then hit index. Players with no bouts in the round are still seeded, at the bottom
 3. Calculates bracket positions with proper bye handling
 4. Updates the existing `tournament_players` rows' `bracket_match` and `bracket_seed` (no inserts)
 
-**Errors** `400`: invalid ids, round not found or not a pools round, fewer than 2 players, or a database failure
+**Errors** `400`: invalid ids, round not found or not a pools round, not directly followed by an elimination round, fewer than 2 players, or a database failure
 
 **Response** `200`: The tournament's full player list with updated bracket fields
 

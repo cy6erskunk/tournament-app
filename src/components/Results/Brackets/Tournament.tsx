@@ -312,9 +312,25 @@ export default function Tournament() {
     context.setLoading(false);
   }
 
+  // An elimination round that follows a pools round is seeded only from the
+  // last pools round before it, and only when an admin explicitly does so.
+  const precedingPoolsRound = useMemo(() => {
+    const activeRoundData = context.rounds.find(
+      (r) => r.round_order === context.activeRound,
+    );
+    if (activeRoundData?.type !== "elimination") return undefined;
+    return context.rounds
+      .filter((r) => r.type === "pools" && r.round_order < activeRoundData.round_order)
+      .sort((a, b) => b.round_order - a.round_order)[0];
+  }, [context.rounds, context.activeRound]);
+  const alreadySeeded = context.players.some((p) => p?.player.bracket_seed);
+
   const tournament = useMemo(() => {
     if (context.loading) return [];
     if (!context.tournament) return [];
+    // Until it is seeded from the pools round, don't invent a draw from the
+    // player list: show an empty bracket
+    if (precedingPoolsRound && !alreadySeeded) return [];
 
     // Find the active round's DB id to scope match lookup.
     const activeRoundId = context.rounds.find(
@@ -408,6 +424,8 @@ export default function Tournament() {
     context.loading,
     context.activeRound,
     context.rounds,
+    precedingPoolsRound,
+    alreadySeeded,
   ]);
 
   useEffect(() => {
@@ -428,16 +446,6 @@ export default function Tournament() {
     return;
   }
 
-  const activeRoundData = context.rounds.find(
-    (r) => r.round_order === context.activeRound,
-  );
-  const precedingPoolsRound = activeRoundData?.type === "elimination"
-    ? context.rounds
-        .filter((r) => r.type === "pools" && r.round_order < activeRoundData.round_order)
-        .sort((a, b) => b.round_order - a.round_order)[0]
-    : undefined;
-  const alreadySeeded = context.players.some((p) => p?.player.bracket_seed);
-
   return (
     <>
       <div className="container mx-auto sm:my-2 items-center text-xl sm:text-4xl font-bold flex justify-between gap-4">
@@ -446,7 +454,7 @@ export default function Tournament() {
       </div>
 
       {/* select seed from any tournament */}
-      {!context.players.length && account.user?.role === "admin" ? (
+      {!context.players.length && !precedingPoolsRound && account.user?.role === "admin" ? (
         <div className="container mx-auto w-full space-y-5">
           <h1 className="text-2xl font-bold">{t("selectseed")}</h1>
           {seedTournaments.length > 0 ? (

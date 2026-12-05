@@ -1,5 +1,6 @@
 import { getTournamentPlayers } from "@/database/getTournamentPlayers";
 import { addPlayers } from "@/database/newPlayer";
+import { getRounds } from "@/database/getRounds";
 import { getSession } from "@/helpers/getsession";
 import winPercentage from "@/helpers/winPercentage";
 import { Player } from "@/types/Player";
@@ -85,6 +86,18 @@ export async function GET(request: Request, { params }: Params) {
 
   if (!Number.isSafeInteger(tid) || !Number.isSafeInteger(target)) {
     return new Response(`Error fetching tournament players`, {
+      status: 400,
+    });
+  }
+
+  // A tournament with a pools round is seeded from its own pools round
+  // (seed-from-pools), never from another tournament
+  const targetRounds = await getRounds(target);
+  if (!targetRounds.success) {
+    return new Response("Could not fetch rounds", { status: 400 });
+  }
+  if (targetRounds.value.some((r) => r.type === "pools")) {
+    return new Response("Tournament has a pools round; seed it from that round", {
       status: 400,
     });
   }

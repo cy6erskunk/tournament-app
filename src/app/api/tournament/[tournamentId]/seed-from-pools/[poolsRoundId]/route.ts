@@ -70,6 +70,16 @@ export async function POST(request: Request, { params }: Params) {
   if (!targetRound || targetRound.type !== "pools") {
     return new Response("Round not found or not a pools round", { status: 400 });
   }
+  // Only the last pools round before an elimination round may seed it: the
+  // round right after this one must be an elimination round
+  const nextRound = roundsResult.value
+    .filter((r) => r.round_order > targetRound.round_order)
+    .sort((a, b) => a.round_order - b.round_order)[0];
+  if (nextRound?.type !== "elimination") {
+    return new Response("Not the last pools round before an elimination round", {
+      status: 400,
+    });
+  }
 
   const status = await getTournamentPlayers(tid);
   if (!status.success) {
