@@ -16,7 +16,10 @@
     "migrate": "tsx --env-file=.env src/database/migrator.ts",
     "migrate:down": "tsx --env-file=.env src/database/migrate-down.ts",
     "migrate:create": "tsx scripts/create-migration.ts",
-    "db:codegen": "kysely-codegen --url 'env(POSTGRES_URL)' --out-file src/types/Kysely.ts"
+    "db:codegen": "kysely-codegen --url 'env(POSTGRES_URL)' --out-file src/types/Kysely.ts",
+    "mutate": "node scripts/pre-pr/mutate.mjs",
+    "mutate:all": "stryker run",
+    "pr-facts": "node scripts/pre-pr/pr-facts.mjs"
   },
   "dependencies": {
     "@heroicons/react": "2.2.0",
@@ -36,6 +39,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@tailwindcss/postcss": "4.3.3",
     "@testing-library/react": "16.3.3",
     "@types/bcrypt": "6.0.0",
