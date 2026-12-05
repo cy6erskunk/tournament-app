@@ -324,6 +324,19 @@ export default function Tournament() {
       .sort((a, b) => b.round_order - a.round_order)[0];
   }, [context.rounds, context.activeRound]);
   const alreadySeeded = context.players.some((p) => p?.player.bracket_seed);
+  // Same rule as the seed/[currentId] route: once any elimination round follows
+  // a pools round, the bracket can't be seeded from another tournament
+  const poolsBeforeElimination = useMemo(
+    () =>
+      context.rounds.some(
+        (pools) =>
+          pools.type === "pools" &&
+          context.rounds.some(
+            (elim) => elim.type === "elimination" && elim.round_order > pools.round_order,
+          ),
+      ),
+    [context.rounds],
+  );
 
   const tournament = useMemo(() => {
     if (context.loading) return [];
@@ -454,7 +467,7 @@ export default function Tournament() {
       </div>
 
       {/* select seed from any tournament */}
-      {!context.players.length && !precedingPoolsRound && account.user?.role === "admin" ? (
+      {!context.players.length && !poolsBeforeElimination && account.user?.role === "admin" ? (
         <div className="container mx-auto w-full space-y-5">
           <h1 className="text-2xl font-bold">{t("selectseed")}</h1>
           {seedTournaments.length > 0 ? (

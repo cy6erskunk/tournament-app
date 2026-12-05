@@ -475,6 +475,60 @@ describe("Brackets/Tournament — seed from pools round", () => {
     expect(screen.queryByText("Select a tournament to seed from")).toBeNull();
   });
 
+  it("still offers seeding from another tournament for an elimination-only tournament with no players", () => {
+    renderSeedView({ players: [], rounds: [{ id: 6, tournament_id: 1, round_order: 1, type: "elimination" }], activeRound: 1 });
+    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
+  });
+
+  it("still offers it when the pools round comes after the only elimination round", () => {
+    const elimFirst = { id: 6, tournament_id: 1, round_order: 1, type: "elimination" };
+    const poolsLater = { id: 5, tournament_id: 1, round_order: 2, type: "pools" };
+    renderSeedView({ players: [], rounds: [elimFirst, poolsLater], activeRound: 1 });
+    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
+  });
+
+  it("does not offer it on any round once an elimination round follows a pools round", () => {
+    const rounds = [
+      { id: 6, tournament_id: 1, round_order: 1, type: "elimination" },
+      { id: 5, tournament_id: 1, round_order: 2, type: "pools" },
+      { id: 7, tournament_id: 1, round_order: 3, type: "elimination" },
+    ];
+    renderSeedView({ players: [], rounds, activeRound: 1 });
+    expect(screen.queryByText("Select a tournament to seed from")).toBeNull();
+  });
+
+  it("updates the bracket when switching from an elimination-only round to one after pools", () => {
+    const rounds = [
+      { id: 6, tournament_id: 1, round_order: 1, type: "elimination" },
+      { id: 5, tournament_id: 1, round_order: 2, type: "pools" },
+      { id: 7, tournament_id: 1, round_order: 3, type: "elimination" },
+    ];
+    const ctx = {
+      ...baseTournamentContext,
+      rounds,
+      players: [aliceWithPoolMatch, bobWithPoolMatch],
+    };
+    mockUseUserContext.mockReturnValue(adminUser);
+    mockUseTournamentContext.mockReturnValue({ ...ctx, activeRound: 1 });
+    const { rerender } = render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Tournament />
+      </NextIntlClientProvider>,
+    );
+    // Round 1 has no preceding pools round: drawn from the player list
+    expect(screen.getByText("Alice")).toBeTruthy();
+
+    mockUseTournamentContext.mockReturnValue({ ...ctx, activeRound: 3 });
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Tournament />
+      </NextIntlClientProvider>,
+    );
+    // Round 3 follows the pools round and is unseeded: empty bracket
+    expect(screen.queryByText("Alice")).toBeNull();
+    expect(screen.getByText("Seed bracket from pools round")).toBeTruthy();
+  });
+
   it("does not show the button when the active round is itself a pools round", () => {
     const pools2 = { id: 7, tournament_id: 1, round_order: 2, type: "pools" };
     expect(renderSeedView({ rounds: [poolsRound, pools2] })).toBeNull();

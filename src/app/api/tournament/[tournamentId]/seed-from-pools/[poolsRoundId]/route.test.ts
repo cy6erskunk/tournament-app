@@ -159,8 +159,8 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
     vi.mocked(getTournamentPlayers).mockResolvedValue({
       success: true,
       value: [
-        player("A", [bout("A", true, 4), bout("A", true, 4)]),
-        player("B", [bout("B", false, 4), bout("B", false, 4)]),
+        player("A", [bout("A", true, 4), bout("A", true, POOLS_ROUND)]),
+        player("B", [bout("B", false, 4), bout("B", false, POOLS_ROUND)]),
       ],
     });
 
@@ -202,20 +202,22 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
     expect(updatePlayersBracketSeeding).not.toHaveBeenCalled();
   });
 
-  it("seeds in leaderboard order: pools-round bouts only, fewer than 2 bouts last", async () => {
+  it("seeds by pools-round win % and eliminates fencers without pools bouts", async () => {
     vi.mocked(getTournamentPlayers).mockResolvedValue({
       success: true,
       value: [
-        // 1 bout, 100%: must NOT be top seed (leaderboard ranks <2 bouts last)
+        // 1 bout, 100%: top seed
         player("Solo", [bout("Solo", true, POOLS_ROUND)]),
         // 0/3 in pools; its 10 elimination wins (10/13 = 77% overall) would
-        // put it first if other rounds were counted
+        // lift it above Ace and Bob if other rounds were counted
         player("Cat", [
           bout("Cat", false, POOLS_ROUND),
           bout("Cat", false, POOLS_ROUND),
           bout("Cat", false, POOLS_ROUND),
           ...Array.from({ length: 10 }, () => bout("Cat", true, ELIM_ROUND)),
         ]),
+        // no pools-round bouts: eliminated, even with elimination-round wins
+        player("NoShow", [bout("NoShow", true, ELIM_ROUND)]),
         // 2/3 = 67%
         player("Bob", [
           bout("Bob", true, POOLS_ROUND),
@@ -235,21 +237,38 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
     const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
 
     expect(response.status).toBe(200);
-    // Ranking: Ace(1) Bob(2) Cat(3) Solo(4); 4-player bracket pairs 1v4, 3v2
+    // Ranking: Solo(1) Ace(2) Bob(3) Cat(4); 4-player bracket pairs 1v4, 3v2
     expect(seededArg()).toEqual([
-      ["Ace", 1, 1],
-      ["Solo", 1, 4],
-      ["Cat", 2, 3],
-      ["Bob", 2, 2],
+      ["Solo", 1, 1],
+      ["Cat", 1, 4],
+      ["Bob", 2, 3],
+      ["Ace", 2, 2],
     ]);
 
     const body = (await response.json()) as Player[];
-    expect(body.map((p) => p.player.player_name)).toEqual(["Solo", "Cat", "Bob", "Ace"]);
+    expect(body.map((p) => p.player.player_name)).toEqual(["Solo", "Cat", "NoShow", "Bob", "Ace"]);
     const byName = Object.fromEntries(body.map((p) => [p.player.player_name, p]));
-    expect(byName.Ace.player).toMatchObject({ bracket_match: 1, bracket_seed: 1 });
-    expect(byName.Bob.player).toMatchObject({ bracket_match: 2, bracket_seed: 2 });
+    expect(byName.Solo.player).toMatchObject({ bracket_match: 1, bracket_seed: 1 });
+    expect(byName.Ace.player).toMatchObject({ bracket_match: 2, bracket_seed: 2 });
+    expect(byName.NoShow.player).toMatchObject({ bracket_match: null, bracket_seed: null });
     // Full match history is returned, not just the pools-round bouts
     expect(byName.Cat.matches).toHaveLength(13);
+  });
+
+  it("returns 400 when fewer than two fencers have pools-round bouts", async () => {
+    vi.mocked(getTournamentPlayers).mockResolvedValue({
+      success: true,
+      value: [
+        player("A", [bout("A", true, POOLS_ROUND)]),
+        player("B", [bout("B", true, ELIM_ROUND)]),
+        player("C", []),
+      ],
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(400);
+    expect(updatePlayersBracketSeeding).not.toHaveBeenCalled();
   });
 
   it("ranks by win percentage, not by number of wins", async () => {

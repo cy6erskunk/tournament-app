@@ -90,14 +90,21 @@ export async function GET(request: Request, { params }: Params) {
     });
   }
 
-  // A tournament with a pools round is seeded from its own pools round
-  // (seed-from-pools), never from another tournament
+  // An elimination round that follows a pools round is seeded from that pools
+  // round (seed-from-pools), never from another tournament
   const targetRounds = await getRounds(target);
   if (!targetRounds.success) {
     return new Response("Could not fetch rounds", { status: 400 });
   }
-  if (targetRounds.value.some((r) => r.type === "pools")) {
-    return new Response("Tournament has a pools round; seed it from that round", {
+  const poolsBeforeElimination = targetRounds.value.some(
+    (pools) =>
+      pools.type === "pools" &&
+      targetRounds.value.some(
+        (elim) => elim.type === "elimination" && elim.round_order > pools.round_order,
+      ),
+  );
+  if (poolsBeforeElimination) {
+    return new Response("Elimination follows a pools round; seed it from that round", {
       status: 400,
     });
   }

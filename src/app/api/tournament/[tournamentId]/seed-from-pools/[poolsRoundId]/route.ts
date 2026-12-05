@@ -2,7 +2,7 @@ import { getTournamentPlayers } from "@/database/getTournamentPlayers";
 import { updatePlayersBracketSeeding } from "@/database/newPlayer";
 import { getRounds } from "@/database/getRounds";
 import { getSession } from "@/helpers/getsession";
-import { LeaderboardBuilder } from "@/helpers/leaderboardSort";
+import { rankForPoolSeeding } from "@/helpers/poolSeeding";
 import { Player } from "@/types/Player";
 
 type Params = {
@@ -86,16 +86,9 @@ export async function POST(request: Request, { params }: Params) {
     return new Response(status.error, { status: 400 });
   }
 
-  // Rank players exactly as the leaderboard does for the pools round: only
-  // pools-round matches count, players with fewer than 2 bouts rank last, then
-  // win percentage, then hit index. Players with no pools-round bouts are still
-  // seeded (at the bottom), mirroring how the leaderboard lists them.
-  const playersWithPoolMatches: Player[] = new LeaderboardBuilder()
-    .players(status.value)
-    .round(rid)
-    .ascending()
-    .column("percentage")
-    .sort();
+  // Win %, then hit index, then hits scored; remaining ties are drawn at
+  // random. Fencers with no bouts in the pools round are eliminated.
+  const playersWithPoolMatches: Player[] = rankForPoolSeeding(status.value, rid);
 
   const seedPairs = seeding(playersWithPoolMatches);
   if (seedPairs.length === 0) {

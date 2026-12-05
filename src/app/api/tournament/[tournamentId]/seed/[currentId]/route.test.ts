@@ -35,7 +35,7 @@ describe("GET /api/tournament/[tournamentId]/seed/[currentId]", () => {
     vi.mocked(addPlayers).mockResolvedValue({ success: true, value: 2 });
   });
 
-  it("refuses to seed a tournament that has a pools round", async () => {
+  it("refuses to seed a tournament whose elimination round follows a pools round", async () => {
     vi.mocked(getRounds).mockResolvedValue({
       success: true,
       value: [
@@ -48,6 +48,37 @@ describe("GET /api/tournament/[tournamentId]/seed/[currentId]", () => {
 
     expect(response.status).toBe(400);
     expect(getRounds).toHaveBeenCalledWith(TARGET);
+    expect(addPlayers).not.toHaveBeenCalled();
+  });
+
+  it("still seeds a tournament whose pools round comes after the elimination round", async () => {
+    vi.mocked(getRounds).mockResolvedValue({
+      success: true,
+      value: [
+        { id: 2, tournament_id: TARGET, round_order: 1, type: "elimination" },
+        { id: 3, tournament_id: TARGET, round_order: 2, type: "pools" },
+      ],
+    });
+
+    const response = await GET(request(), params());
+
+    expect(response.status).toBe(200);
+    expect(addPlayers).toHaveBeenCalled();
+  });
+
+  it("refuses when any pools round precedes a later elimination round", async () => {
+    vi.mocked(getRounds).mockResolvedValue({
+      success: true,
+      value: [
+        { id: 2, tournament_id: TARGET, round_order: 1, type: "elimination" },
+        { id: 3, tournament_id: TARGET, round_order: 2, type: "pools" },
+        { id: 4, tournament_id: TARGET, round_order: 3, type: "elimination" },
+      ],
+    });
+
+    const response = await GET(request(), params());
+
+    expect(response.status).toBe(400);
     expect(addPlayers).not.toHaveBeenCalled();
   });
 
