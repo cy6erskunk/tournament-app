@@ -1,6 +1,7 @@
 import type { Player } from "@/types/Player";
 import { hitIndex } from "./hitIndex";
 import winPercentage from "./winPercentage";
+import { annulWithdrawnBouts } from "./withdrawal";
 
 /** Hits scored by the player across their matches. */
 export function hitsGiven(player: Player): number {
@@ -13,6 +14,8 @@ export function hitsGiven(player: Player): number {
 /**
  * Seed order for an elimination round from a pools round's results.
  *
+ * - Withdrawn fencers are eliminated, and their bouts are annulled for
+ *   everyone (FIE rule), before anything is counted.
  * - Only the pools round's bouts count; fencers with no bouts in it are
  *   eliminated (left out of the result).
  * - Order: win percentage, then hit index, then hits scored (all descending).
@@ -25,7 +28,8 @@ export function rankForPoolSeeding(
   poolsRoundId: number,
   random: () => number = Math.random,
 ): Player[] {
-  return players
+  return annulWithdrawnBouts(players)
+    .filter((p) => !p.player.withdrawn)
     .map((p) => ({
       ...p,
       player: { ...p.player },

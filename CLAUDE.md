@@ -177,6 +177,7 @@ Round-robin tournaments always have at least one pool. With two or more pools, e
 - **Player assignment**: Each player in `tournament_players` has a `pool_id` FK. The "Add Player" form includes a pool dropdown for round-robin tournaments.
 - **Per-pool ranking**: with 2+ pools, `Leaderboard` and `LeaderboardSidebar` rank each pool separately with `LeaderboardBuilder` (players with no pool go in an "Unassigned" section); with one pool there is a single combined ranking.
 - **Seeding from pools**: an elimination round that follows a pools round is seeded only from the last pools round before it, and only when an admin clicks the button in `Brackets/Tournament.tsx` (shown while no player has a `bracket_seed`); until then the bracket is empty. The route only accepts a pools round directly followed by an elimination round, and `seed/[currentId]` refuses tournaments where any elimination round follows a pools round. Seeding ranks all players across pools on that pools round's bouts only (`rankForPoolSeeding` in `src/helpers/poolSeeding.ts`): win percentage, then hit index, then hits scored (all highest first); fencers still tied are ordered at random; fencers with no bouts in that pools round are eliminated (not seeded).
+- **Withdrawn fencers**: an admin marks a fencer withdrawn, reversibly (`tournament_players.withdrawn`, `setTournamentPlayerWithdrawn` action, `WithdrawButton` in round-robin rows and bracket bouts). A withdrawn fencer can't continue: they're left out of the match pickers, and `/api/matches` POST and `qr-match` generate/submit refuse their bouts (`409`). Seeding from pools annuls all their bouts for everyone and leaves them out (`annulWithdrawnBouts` in `src/helpers/withdrawal.ts`). The leaderboards annul them too while no player has a `bracket_seed`, listing withdrawn fencers last with no rank; once seeded, the pools results stand. In the bracket, an unplayed bout against a withdrawn fencer is won by walkover (both withdrawn: nobody advances; a withdrawn fencer with a bye doesn't advance); a bout already fenced stands.
 - **Pool-scoped match matrix**: Each pool's table shows only intra-pool opponent columns (via `poolPlayers` prop on `Player` component).
 - **Single-pool view**: When only one pool exists, the pool heading is hidden and the layout is identical to the original single-table view.
 
@@ -194,6 +195,10 @@ Round-robin tournaments always have at least one pool. With two or more pools, e
 - `src/components/Leaderboards/Leaderboard.tsx`, `LeaderboardSidebar.tsx` — one ranking per pool when 2+ pools exist
 - `src/app/api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]/route.ts` — POST seeds an elimination bracket from a pools round (admin)
 - `src/database/newPlayer.ts` — `updatePlayersBracketSeeding` writes `bracket_match`/`bracket_seed` on existing `tournament_players` rows
+- `migrations/012_add_withdrawn.ts` — adds `withdrawn` (default false) on `tournament_players`
+- `src/database/setPlayerWithdrawn.ts` — `setPlayerWithdrawn`, `getWithdrawnPlayers`
+- `src/helpers/withdrawal.ts` — `annulWithdrawnBouts`, `withdrawnLast`
+- `src/components/WithdrawButton.tsx` — admin toggle to mark a fencer withdrawn or reinstate them
 
 ## QR Code Match Integration
 

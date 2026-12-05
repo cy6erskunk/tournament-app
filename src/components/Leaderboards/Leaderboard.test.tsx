@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "@/languages/en.json";
 import Leaderboard from "./Leaderboard";
-import { ann, baseContext, ben, cid, dee, eve, pool1, pool2 } from "./__tests__/fixtures";
+import { ann, baseContext, ben, cid, dee, eve, pool1, pool2, withdrawalScenario } from "./__tests__/fixtures";
 
 const mockUseTournamentContext = vi.fn();
 vi.mock("@/context/TournamentContext", () => ({
@@ -79,5 +79,25 @@ describe("Leaderboard", () => {
     expect(screen.getAllByRole("table")).toHaveLength(3);
     expect(namesIn(tableUnder("Unassigned"))).toEqual(["Eve"]);
     expect(namesIn(tableUnder("Pool 1"))).toEqual(["Ann", "Ben"]);
+  });
+
+  it("annuls a withdrawn fencer's bouts before seeding and lists them last", () => {
+    mockUseTournamentContext.mockReturnValue(baseContext({ players: withdrawalScenario() }));
+
+    renderLeaderboard();
+
+    expect(namesIn(screen.getByRole("table"))).toEqual(["Lou", "Kim", "Wes(Withdrawn)"]);
+    const wesRow = screen.getAllByRole("row").find((r) => r.textContent?.includes("Wes"))!;
+    const cells = within(wesRow).getAllByRole("cell");
+    expect(cells[0].textContent).toBe("–");
+    expect(cells[3].textContent).toBe("0W 0L");
+  });
+
+  it("keeps the pools results as fenced once the bracket is seeded", () => {
+    mockUseTournamentContext.mockReturnValue(baseContext({ players: withdrawalScenario(true) }));
+
+    renderLeaderboard();
+
+    expect(namesIn(screen.getByRole("table"))).toEqual(["Kim", "Lou", "Wes(Withdrawn)"]);
   });
 });

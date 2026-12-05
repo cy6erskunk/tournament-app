@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./database";
 import { Result } from "@/types/result";
+import type { Selectable } from "kysely";
 import { TournamentPlayers } from "../types/Kysely";
 import { Player } from "@/types/Player";
 import { MatchRow } from "@/types/MatchTypes";
@@ -10,7 +11,7 @@ import { MatchRow } from "@/types/MatchTypes";
 export async function getTournamentPlayers(
   tournamentId: number
 ): Promise<Result<Player[], string>> {
-  let tournamentPlayers: TournamentPlayers[] = [];
+  let tournamentPlayers: Selectable<TournamentPlayers>[] = [];
   let matches: MatchRow[] = [];
 
   //TODO: Combine query with selecting matches to prevent N+1 querying

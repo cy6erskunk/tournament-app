@@ -29,6 +29,7 @@ export function player(name: string, poolId: number | null, matches: MatchRow[])
       bracket_match: null,
       bracket_seed: null,
       pool_id: poolId,
+      withdrawn: false,
     },
     matches,
   };
@@ -54,4 +55,41 @@ export function baseContext(overrides: Record<string, unknown> = {}) {
     activeRound: 1,
     ...overrides,
   };
+}
+
+/** A bout between two named fencers, won by `winner` 5-2. */
+export function boutBetween(winner: string, loser: string, roundId: number | null = null): MatchRow {
+  return {
+    id: ++id,
+    match: 1,
+    player1: winner,
+    player2: loser,
+    player1_hits: 5,
+    player2_hits: 2,
+    tournament_id: 1,
+    round_id: roundId,
+    winner,
+    submitted_by_token: null,
+    submitted_at: null,
+  };
+}
+
+/**
+ * Pool 1 where Wes withdrew: Kim beat Wes three times and lost to Lou twice;
+ * Lou lost to Wes twice and beat Kim twice. Counting Wes's bouts, Kim (3/5)
+ * leads Lou (2/4); annulled, Lou (2/2) leads Kim (0/2).
+ */
+export function withdrawalScenario(seeded = false) {
+  const kw = [1, 2, 3].map(() => boutBetween("Kim", "Wes"));
+  const wl = [1, 2].map(() => boutBetween("Wes", "Lou"));
+  const lk = [1, 2].map(() => boutBetween("Lou", "Kim"));
+  const seed = (n: number) => (seeded ? { bracket_match: 1, bracket_seed: n } : {});
+  const kim = player("Kim", 1, [...kw, ...lk]);
+  const lou = player("Lou", 1, [...wl, ...lk]);
+  const wes = player("Wes", 1, [...kw, ...wl]);
+  return [
+    { ...wes, player: { ...wes.player, withdrawn: true, ...seed(3) } },
+    { ...kim, player: { ...kim.player, ...seed(1) } },
+    { ...lou, player: { ...lou.player, ...seed(2) } },
+  ];
 }

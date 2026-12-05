@@ -14,6 +14,7 @@ function makeTournamentPlayer(
     bracket_match: null,
     bracket_seed: null,
     pool_id: poolId,
+    withdrawn: false,
   };
 }
 

@@ -89,7 +89,10 @@
     "lossShort": "K",
     "remove": "Eemalda",
     "sortAscending": "kasvav järjestus",
-    "sortDescending": "kahanev järjestus"
+    "sortDescending": "kahanev järjestus",
+    "withdrawn": "Katkestanud",
+    "markWithdrawn": "Märgi katkestanuks",
+    "reinstate": "Taasta võistlusse"
   },
   "Logout": {
     "logout": "Logi välja",

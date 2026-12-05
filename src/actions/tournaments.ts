@@ -11,6 +11,7 @@ import * as pools from "@/database/getPools";
 import * as rounds from "@/database/getRounds";
 import * as addTournament from "@/database/addTournament";
 import * as removePlayer from "@/database/removeTournamentPlayer";
+import * as withdrawal from "@/database/setPlayerWithdrawn";
 import { INVALID_INPUT } from "@/helpers/actionErrors";
 import { tournamentIdSchema } from "@/helpers/tournamentId";
 import {
@@ -118,4 +119,23 @@ export async function removeTournamentPlayer(
     return session;
   }
   return removePlayer.removeTournamentPlayer(...input.data);
+}
+
+const withdrawnArgs = z.tuple([tournamentId, z.string().min(1), z.boolean()]);
+
+/** Marks a fencer as withdrawn from the tournament (or reinstates them). Admin only. */
+export async function setTournamentPlayerWithdrawn(
+  id: number,
+  playerName: string,
+  withdrawn: boolean,
+) {
+  const input = withdrawnArgs.safeParse([id, playerName, withdrawn]);
+  if (!input.success) {
+    return invalid;
+  }
+  const session = await requireAdmin();
+  if (!session.success) {
+    return session;
+  }
+  return withdrawal.setPlayerWithdrawn(...input.data);
 }

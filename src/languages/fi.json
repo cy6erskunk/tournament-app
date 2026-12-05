@@ -89,7 +89,10 @@
     "lossShort": "H",
     "remove": "Poista",
     "sortAscending": "nouseva järjestys",
-    "sortDescending": "laskeva järjestys"
+    "sortDescending": "laskeva järjestys",
+    "withdrawn": "Keskeyttänyt",
+    "markWithdrawn": "Merkitse keskeyttäneeksi",
+    "reinstate": "Palauta kilpailuun"
   },
   "Logout": {
     "logout": "Kirjaudu ulos",

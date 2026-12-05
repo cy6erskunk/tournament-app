@@ -39,6 +39,7 @@ const createMockPlayer = (name: string, matches: Player['matches'] = []): Player
     bracket_match: null,
     bracket_seed: null,
     pool_id: null,
+    withdrawn: false,
   },
   matches,
 });
@@ -107,6 +108,21 @@ describe('BulkMatchEntry', () => {
       expect(screen.getByText('Alice')).toBeTruthy();
       expect(screen.getByText('Bob')).toBeTruthy();
       expect(screen.getByText('Charlie')).toBeTruthy();
+    });
+  });
+
+  describe('Withdrawn fencers', () => {
+    it('leaves withdrawn fencers out of the table', () => {
+      const wes = createMockPlayer('Wes');
+      wes.player.withdrawn = true;
+      mockTournamentContext.players = [createMockPlayer('Alice'), wes, createMockPlayer('Bob')];
+
+      render(<BulkMatchEntry closeModal={mockCloseModal} />);
+
+      expect(screen.getByText('Alice')).toBeTruthy();
+      expect(screen.getByText('Bob')).toBeTruthy();
+      expect(screen.queryByText('Wes')).toBeNull();
+      expect(screen.queryByText('3.')).toBeNull();
     });
   });
 
@@ -607,6 +623,7 @@ describe('BulkMatchEntry', () => {
         bracket_match: null,
         bracket_seed: null,
         pool_id: poolId,
+        withdrawn: false,
       },
       matches,
     });

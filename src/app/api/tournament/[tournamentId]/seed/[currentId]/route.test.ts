@@ -22,7 +22,7 @@ const request = () => new Request(`http://localhost/api/tournament/${SOURCE}/see
 
 function player(name: string): Player {
   return {
-    player: { player_name: name, tournament_id: SOURCE, bracket_match: null, bracket_seed: null, pool_id: null },
+    player: { player_name: name, tournament_id: SOURCE, bracket_match: null, bracket_seed: null, pool_id: null, withdrawn: false },
     matches: [],
   };
 }

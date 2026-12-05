@@ -5,6 +5,7 @@ import AddMatch from "@/components/newmatch";
 import { useState } from "react";
 import { PlusCircleIcon } from "@heroicons/react/24/outline";
 import { useTranslations } from "next-intl";
+import { WithdrawButton } from "@/components/WithdrawButton";
 
 type MatchProps = {
   competitors: (Player | null)[];
@@ -15,6 +16,7 @@ type MatchProps = {
 export default function Match({ competitors, match, round }: MatchProps) {
   const [showModal, setShowModal] = useState(false);
   const t = useTranslations("NewMatch");
+  const tLeaderboard = useTranslations("Leaderboard");
 
   const closeModal = () => {
     setShowModal(false);
@@ -24,7 +26,8 @@ export default function Match({ competitors, match, round }: MatchProps) {
     setShowModal(true);
   };
 
-  const getMatch = (competitor: Player | null, index: number) => {
+  const getMatch = (original: Player | null, index: number) => {
+    let competitor = original;
     if (!competitor) {
       // Create empty competitor object
       competitor = {
@@ -34,6 +37,7 @@ export default function Match({ competitors, match, round }: MatchProps) {
           bracket_match: null,
           bracket_seed: null,
           pool_id: null,
+          withdrawn: false,
         },
         matches: [],
       };
@@ -46,6 +50,13 @@ export default function Match({ competitors, match, round }: MatchProps) {
     const isWinner = match.winner === competitor.player.player_name;
     const isLoser =
       match.winner && match.winner !== competitor.player.player_name;
+    const opponent = competitors.find((c) => c && c !== original) ?? null;
+    // Unplayed bout against a withdrawn fencer: won by walkover
+    const isWinnerByWalkover =
+      !match.winner &&
+      Boolean(original) &&
+      !competitor.player.withdrawn &&
+      Boolean(opponent?.player.withdrawn);
     const isWinnerByBye =
       round.id === 1 &&
       (match.player1 === null || match.player2 === null) &&
@@ -54,7 +65,7 @@ export default function Match({ competitors, match, round }: MatchProps) {
     return (
       <div
         key={`${index}-${match.match}-${round.id}`}
-        className={`flex items-center px-1 py-1 leading-relaxed relative w-full border-2 border-slate-500 rounded-md shadow-md ${isWinner || isWinnerByBye
+        className={`flex items-center px-1 py-1 leading-relaxed relative w-full border-2 border-slate-500 rounded-md shadow-md ${isWinner || isWinnerByBye || isWinnerByWalkover
           ? "bg-green-500"
           : "bg-white *:text-gray-800"
           }`}
@@ -70,10 +81,14 @@ export default function Match({ competitors, match, round }: MatchProps) {
           <div className="flex justify-between w-full">
             <div className="flex gap-4">
               <span
-                className={`text-xl font-bold ${isLoser ? "line-through" : ""}`}
+                className={`text-xl font-bold ${isLoser || competitor.player.withdrawn ? "line-through" : ""}`}
               >
                 {competitor.player.player_name}
               </span>
+              {competitor.player.withdrawn && (
+                <span className="text-sm">({tLeaderboard("withdrawn")})</span>
+              )}
+              {original && <WithdrawButton player={original} />}
             </div>
             <div className="flex items-center gap-2 text-sm *:text-nowrap">
               <span>{`${t("match")}: ${match.match}`}</span>
@@ -87,7 +102,12 @@ export default function Match({ competitors, match, round }: MatchProps) {
 
   if (!competitors.length) return;
 
-  const notPlayed = !match.winner && match.player1 && match.player2;
+  const notPlayed =
+    !match.winner &&
+    match.player1 &&
+    match.player2 &&
+    !match.player1.player.withdrawn &&
+    !match.player2.player.withdrawn;
 
   return (
     <div className="flex justify-center items-center gap-2">

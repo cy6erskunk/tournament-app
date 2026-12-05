@@ -27,7 +27,7 @@ function bout(name: string, given: number, taken: number, roundId = POOLS, asPla
 
 function player(name: string, matches: MatchRow[]): Player {
   return {
-    player: { player_name: name, tournament_id: 1, bracket_match: null, bracket_seed: null, pool_id: null },
+    player: { player_name: name, tournament_id: 1, bracket_match: null, bracket_seed: null, pool_id: null, withdrawn: false },
     matches,
   };
 }
@@ -106,6 +106,29 @@ describe("rankForPoolSeeding", () => {
     );
     expect(names(ranked)).toEqual(["Pool"]);
     expect(ranked[0].matches).toHaveLength(1);
+  });
+
+  it("eliminates withdrawn fencers and annuls their bouts for everyone else", () => {
+    // A beat W, B lost to W; A and B beat each other once each (1 win, 1 loss)
+    const vsW = (name: string, won: boolean): MatchRow => ({
+      ...bout(name, won ? 5 : 1, won ? 1 : 5),
+      player2: "W",
+      winner: won ? name : "W",
+    });
+    const ab: MatchRow = { ...bout("A", 5, 4), player2: "B", winner: "A" };
+    const ba: MatchRow = { ...bout("B", 5, 0), player2: "A", winner: "B" };
+    const players = [
+      player("A", [vsW("A", true), ab, ba]),
+      player("B", [vsW("B", false), ab, ba]),
+      { ...player("W", [vsW("A", true), vsW("B", false)]), player: { ...player("W", []).player, withdrawn: true } },
+    ];
+
+    const ranked = rankForPoolSeeding(players, POOLS);
+
+    // With W's bouts counted, A (2/3) would lead B (1/3). Annulled, both are
+    // 1/2, and B's +4 index beats A's -4.
+    expect(names(ranked)).toEqual(["B", "A"]);
+    expect(ranked.map((p) => p.matches.length)).toEqual([2, 2]);
   });
 
   it("does not modify the input players", () => {

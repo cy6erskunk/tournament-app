@@ -55,6 +55,7 @@ function player(name: string, matches: MatchRow[]): Player {
       bracket_match: null,
       bracket_seed: null,
       pool_id: 1,
+      withdrawn: false,
     },
     matches,
   };

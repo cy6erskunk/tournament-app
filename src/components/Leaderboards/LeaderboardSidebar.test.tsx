@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "@/languages/en.json";
 import LeaderboardSidebar from "./LeaderboardSidebar";
-import { ann, baseContext, ben, bout, cid, dee, eve, player, pool1, pool2 } from "./__tests__/fixtures";
+import { ann, baseContext, ben, bout, cid, dee, eve, player, pool1, pool2, withdrawalScenario } from "./__tests__/fixtures";
 
 const mockUseTournamentContext = vi.fn();
 vi.mock("@/context/TournamentContext", () => ({
@@ -66,5 +66,25 @@ describe("LeaderboardSidebar", () => {
     );
 
     expect(renderSidebar()).toEqual(["Pool 1", "1.Gus", "2.Fay", "Pool 2", "1.Hal"]);
+  });
+
+  it("annuls a withdrawn fencer's bouts before seeding and lists them last without a rank", () => {
+    mockUseTournamentContext.mockReturnValue(baseContext({ players: withdrawalScenario() }));
+
+    expect(renderSidebar()).toEqual(["1.Lou", "2.Kim", "–Wes(Withdrawn)"]);
+  });
+
+  it("does the same within a pool section", () => {
+    mockUseTournamentContext.mockReturnValue(
+      baseContext({ pools: [pool1, pool2], players: [...withdrawalScenario(), dee] }),
+    );
+
+    expect(renderSidebar()).toEqual(["Pool 1", "1.Lou", "2.Kim", "–Wes(Withdrawn)", "Pool 2", "1.Dee"]);
+  });
+
+  it("keeps the pools results as fenced once the bracket is seeded", () => {
+    mockUseTournamentContext.mockReturnValue(baseContext({ players: withdrawalScenario(true) }));
+
+    expect(renderSidebar()).toEqual(["1.Kim", "2.Lou", "–Wes(Withdrawn)"]);
   });
 });

@@ -89,7 +89,10 @@
     "lossShort": "F",
     "remove": "Ta bort",
     "sortAscending": "stigande ordning",
-    "sortDescending": "fallande ordning"
+    "sortDescending": "fallande ordning",
+    "withdrawn": "Utgått",
+    "markWithdrawn": "Markera som utgått",
+    "reinstate": "Återinsätt"
   },
   "Logout": {
     "logout": "Logga ut",

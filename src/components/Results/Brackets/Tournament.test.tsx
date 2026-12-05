@@ -64,6 +64,11 @@ const messages = {
     noRRtournamentsfound: "No tournaments found",
     seedFromPools: "Seed bracket from pools round",
   },
+  Leaderboard: {
+    withdrawn: "Withdrawn",
+    markWithdrawn: "Mark as withdrawn",
+    reinstate: "Reinstate",
+  },
   NewMatch: {
     match: "Match",
     title: "Round",
@@ -136,6 +141,7 @@ const alice: Player = {
     bracket_match: null,
     bracket_seed: null,
     pool_id: null,
+    withdrawn: false,
   },
   matches: [elim1Match, elim2Match],
 };
@@ -147,6 +153,7 @@ const bob: Player = {
     bracket_match: null,
     bracket_seed: null,
     pool_id: null,
+    withdrawn: false,
   },
   matches: [elim1Match, elim2Match],
 };
@@ -305,11 +312,11 @@ const poolMatch = {
 };
 
 const aliceWithPoolMatch: Player = {
-  player: { player_name: "Alice", tournament_id: 1, bracket_match: null, bracket_seed: null, pool_id: null },
+  player: { player_name: "Alice", tournament_id: 1, bracket_match: null, bracket_seed: null, pool_id: null, withdrawn: false },
   matches: [poolMatch],
 };
 const bobWithPoolMatch: Player = {
-  player: { player_name: "Bob", tournament_id: 1, bracket_match: null, bracket_seed: null, pool_id: null },
+  player: { player_name: "Bob", tournament_id: 1, bracket_match: null, bracket_seed: null, pool_id: null, withdrawn: false },
   matches: [poolMatch],
 };
 
@@ -656,4 +663,142 @@ describe("Brackets/Tournament — seed from pools round", () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("Brackets/Tournament — withdrawn fencers", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUseUserContext.mockReturnValue({ user: null, setUser: vi.fn() });
+  });
+
+  const fencer = (
+    name: string,
+    bracket_match: number,
+    bracket_seed: number,
+    withdrawn = false,
+    matches: Player["matches"] = [],
+  ): Player => ({
+    player: { player_name: name, tournament_id: 1, bracket_match, bracket_seed, pool_id: null, withdrawn },
+    matches,
+  });
+
+  const bout = (id: number, match: number, p1: string, p2: string, winner: string) => ({
+    ...baseMatchFields,
+    id,
+    player1: p1,
+    player2: p2,
+    player1_hits: winner === p1 ? 5 : 2,
+    player2_hits: winner === p2 ? 5 : 2,
+    winner,
+    match,
+    round_id: 10,
+  });
+
+  // Four seeded fencers: Ann–Dan in bracket match 1, Bea–Cid in match 2
+  function renderBracket(players: Player[]) {
+    mockUseTournamentContext.mockReturnValue({
+      ...baseTournamentContext,
+      players,
+      activeRound: 1,
+      rounds: [{ id: 10, tournament_id: 1, round_order: 1, type: "elimination" }],
+    });
+    return render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Tournament />
+      </NextIntlClientProvider>,
+    );
+  }
+
+  const names = (name: string) => screen.queryAllByText(name);
+
+  it("advances the opponent of a withdrawn fencer by walkover", () => {
+    renderBracket([
+      fencer("Ann", 1, 1),
+      fencer("Dan", 1, 4, true),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]);
+    // Ann appears in her first bout and again in the final
+    expect(names("Ann")).toHaveLength(2);
+    expect(names("Dan")).toHaveLength(1);
+    expect(names("Dan")[0].className).toContain("line-through");
+    expect(screen.getAllByText("(Withdrawn)")).toHaveLength(1);
+  });
+
+  it("lets a bout already fenced stand even if the winner withdrew afterwards", () => {
+    const fenced = bout(1, 1, "Ann", "Dan", "Dan");
+    renderBracket([
+      fencer("Ann", 1, 1, false, [fenced]),
+      fencer("Dan", 1, 4, true, [fenced]),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]);
+    expect(names("Dan")).toHaveLength(2);
+    expect(names("Ann")).toHaveLength(1);
+  });
+
+  it("advances the winner of a fenced bout", () => {
+    const fenced = bout(1, 1, "Ann", "Dan", "Ann");
+    renderBracket([
+      fencer("Ann", 1, 1, false, [fenced]),
+      fencer("Dan", 1, 4, false, [fenced]),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]);
+    expect(names("Ann")).toHaveLength(2);
+    expect(names("Dan")).toHaveLength(1);
+  });
+
+  it("advances nobody when both fencers have withdrawn", () => {
+    renderBracket([
+      fencer("Ann", 1, 1, true),
+      fencer("Dan", 1, 4, true),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]);
+    expect(names("Ann")).toHaveLength(1);
+    expect(names("Dan")).toHaveLength(1);
+  });
+
+  it("does not advance a withdrawn fencer who has a bye", () => {
+    renderBracket([
+      fencer("Ann", 1, 1, true),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]);
+    expect(names("Ann")).toHaveLength(1);
+  });
+
+  it("still advances a fencer with a bye who has not withdrawn", () => {
+    renderBracket([
+      fencer("Ann", 1, 1),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]);
+    expect(names("Ann")).toHaveLength(2);
+  });
+
+  it("does not offer to enter the result of a bout against a withdrawn fencer", () => {
+    mockUseUserContext.mockReturnValue({
+      user: { role: "admin", username: "admin" },
+      setUser: vi.fn(),
+    });
+    const { container } = renderBracket([
+      fencer("Ann", 1, 1),
+      fencer("Dan", 1, 4, true),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]);
+    const withoutWithdrawal = renderBracket([
+      fencer("Ann", 1, 1),
+      fencer("Dan", 1, 4),
+      fencer("Bea", 2, 2),
+      fencer("Cid", 2, 3),
+    ]).container;
+    // Unplayed bouts with both fencers present get an add button; Ann–Dan doesn't
+    const addButtons = (c: HTMLElement) => c.querySelectorAll("svg").length;
+    expect(addButtons(container)).toBe(addButtons(withoutWithdrawal) - 1);
+    // And the admin sees a reinstate toggle for Dan
+    expect(screen.getAllByRole("button", { name: "Reinstate: Dan" })).toHaveLength(1);
+  });
 });

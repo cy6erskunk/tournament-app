@@ -249,7 +249,7 @@ Seed the bracket of an elimination round from the results of a pools round in th
 
 **Logic**:
 1. Checks that `poolsRoundId` belongs to the tournament, is a `pools` round, and is the last pools round before an elimination round (the round right after it is `elimination`)
-2. Ranks all tournament players across pools on that round's bouts only: win percentage, then hit index, then hits scored (all highest first); fencers still tied are ordered at random; fencers with no bouts in that pools round are eliminated (not seeded)
+2. Annuls all bouts of withdrawn fencers and leaves those fencers out, then ranks the remaining players across pools on that round's bouts only: win percentage, then hit index, then hits scored (all highest first); fencers still tied are ordered at random; fencers with no bouts in that pools round are eliminated (not seeded)
 3. Calculates bracket positions with proper bye handling
 4. Updates the existing `tournament_players` rows' `bracket_match` and `bracket_seed` (no inserts)
 
@@ -287,7 +287,7 @@ Create a new match.
 
 **Response** `200`: Created match row
 
-**Errors**: `400` invalid body or null winner, `403` unauthorized, `409` duplicate match (unique constraint)
+**Errors**: `400` invalid body or null winner, `403` unauthorized, `409` duplicate match (unique constraint) or a fencer has withdrawn (`Withdrawn: <names>`), `500` the withdrawal check failed
 
 ---
 
@@ -486,6 +486,8 @@ Generate QR code data for external match submission.
 
 The generated `matchId` is stored in memory and expires after 1 hour.
 
+**Errors**: `400` invalid body, `403` unauthorized, `404` tournament not found, `409` a fencer has withdrawn (`Withdrawn: <names>`), `500` withdrawal check or storage failed
+
 ---
 
 ### POST `/api/qr-match/submit`
@@ -530,7 +532,7 @@ Submit match results from an external QR code scanner.
 }
 ```
 
-**Errors**: `400` validation error, `401` invalid/missing device token, `404` matchId not found/expired, `500` database error
+**Errors**: `400` validation error, `401` invalid/missing device token, `404` matchId not found/expired, `409` a fencer withdrew after the code was generated (`Withdrawn: <names>`), `500` database error
 
 ---
 

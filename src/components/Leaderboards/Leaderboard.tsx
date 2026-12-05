@@ -7,6 +7,7 @@ import { LeaderboardPlayer } from "@/components/Leaderboards/LeaderboardPlayer";
 import { useMemo, useState } from "react";
 import { Player } from "@/types/Player";
 import { PoolRow } from "@/database/getPools";
+import { annulWithdrawnBouts, withdrawnLast } from "@/helpers/withdrawal";
 import {
   LeaderboardBuilder,
   LeaderboardColumns,
@@ -46,11 +47,13 @@ function LeaderboardTable({ players, heading }: LeaderboardTableProps) {
 
   const sorted = useMemo(
     () =>
-      new LeaderboardBuilder()
-        .players(players)
-        .direction(direction)
-        .column(sortCol)
-        .sort(),
+      withdrawnLast(
+        new LeaderboardBuilder()
+          .players(players)
+          .direction(direction)
+          .column(sortCol)
+          .sort(),
+      ),
     [players, direction, sortCol],
   );
 
@@ -142,11 +145,15 @@ const Leaderboard = () => {
   const t = useTranslations("Pool");
   const context = useTournamentContext();
 
-  const allPlayers = useMemo(
-    () =>
-      context.players.filter((player) => player !== null) as NonNullable<Player>[],
-    [context.players],
-  );
+  // Until the bracket is seeded, withdrawn fencers' bouts are annulled for
+  // everyone; once seeded, the pools results stand as fenced
+  const allPlayers = useMemo(() => {
+    const players = context.players.filter(
+      (player) => player !== null,
+    ) as NonNullable<Player>[];
+    const seeded = players.some((p) => p.player.bracket_seed);
+    return seeded ? players : annulWithdrawnBouts(players);
+  }, [context.players]);
 
   const multiplePools = context.pools.length > 1;
 

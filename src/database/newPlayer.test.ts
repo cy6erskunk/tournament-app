@@ -20,6 +20,7 @@ function makePlayer(name: string, bracketMatch: number, bracketSeed: number): Pl
       bracket_match: bracketMatch,
       bracket_seed: bracketSeed,
       pool_id: null,
+      withdrawn: false,
     },
     matches: [],
   };

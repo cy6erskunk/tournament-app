@@ -107,7 +107,7 @@ One `elimination` round. Players are seeded based on results from a previous tou
 
 ### Pools + Elimination (common club championship format)
 
-Run pool round(s) first, then seed an elimination bracket from the standings. Within one tournament, add a `pools` round followed by an `elimination` round; on the elimination round an admin clicks **Seed bracket from pools round** to seed the bracket from the most recent preceding pools round. Until then the bracket stays empty, and seeding from another tournament isn't offered. Fencers from all pools are ranked together on that round's bouts: win %, then hit index, then hits scored; fencers still tied are seeded in random order. Fencers with no bouts in that pools round are eliminated. Alternatively, create two separate tournaments — a round-robin for the group stage and a brackets tournament for the finals — and use the seeding tool to transfer results.
+Run pool round(s) first, then seed an elimination bracket from the standings. Within one tournament, add a `pools` round followed by an `elimination` round; on the elimination round an admin clicks **Seed bracket from pools round** to seed the bracket from the most recent preceding pools round. Until then the bracket stays empty, and seeding from another tournament isn't offered. Fencers from all pools are ranked together on that round's bouts: win %, then hit index, then hits scored; fencers still tied are seeded in random order. Fencers with no bouts in that pools round are eliminated, and so are withdrawn fencers (see below). Alternatively, create two separate tournaments — a round-robin for the group stage and a brackets tournament for the finals — and use the seeding tool to transfer results.
 
 ---
 
@@ -263,6 +263,13 @@ For entering many results at once:
 3. Click column headers to sort by different criteria
 4. Top 3 positions are marked with trophy icons (gold, silver, bronze)
 5. Players with fewer than 2 matches appear grayed out
+
+### Withdrawn Fencers
+
+An admin can mark a fencer as withdrawn with **Mark as withdrawn**, next to the fencer in the round-robin table or in their bracket bout; **Reinstate** undoes it. A withdrawn fencer is struck through, labelled "Withdrawn", and can't continue: no new bouts can be entered or generated as QR codes for them.
+
+- **Pools**: following the FIE rule, all of a withdrawn fencer's bouts are annulled for everyone. The leaderboards rank the others without those bouts and list the withdrawn fencer last, without a rank. Seeding from the pools round does the same and leaves the withdrawn fencer out of the bracket. Once the bracket is seeded, the pools results stand as fenced.
+- **Bracket**: an unplayed bout against a withdrawn fencer is won by walkover, and the opponent advances. If both fencers have withdrawn, nobody advances. A bout already fenced stands.
 
 ### Navigating Rounds
 

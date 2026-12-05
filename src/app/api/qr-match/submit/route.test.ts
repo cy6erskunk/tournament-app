@@ -19,6 +19,9 @@ vi.mock('@/database/database', () => ({
 vi.mock('@/helpers/validateSubmitter', () => ({
   validateSubmitter: vi.fn(),
 }));
+vi.mock('@/database/setPlayerWithdrawn', () => ({
+  getWithdrawnPlayers: vi.fn(async () => ({ success: true, value: [] })),
+}));
 
 import { POST } from './route';
 import { updateMatch } from '@/database/updateMatch';
@@ -26,6 +29,7 @@ import { addMatch } from '@/database/addMatch';
 import { getQRMatch, removeQRMatch } from '@/database/addQRMatch';
 import { db } from '@/database/database';
 import { validateSubmitter } from '@/helpers/validateSubmitter';
+import { getWithdrawnPlayers } from '@/database/setPlayerWithdrawn';
 
 describe('POST /api/qr-match/submit - Input Validation', () => {
   beforeEach(() => {
@@ -626,5 +630,57 @@ describe('Match Logic & Database Interactions', () => {
       expect(responseText).toContain('Error adding/updating match');
       expect(responseText).toContain('Add failed');
     });
+  });
+});
+
+describe('POST /api/qr-match/submit - Withdrawn fencers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getQRMatch).mockResolvedValue({
+      success: true,
+      value: {
+        match_id: 'test-match-123',
+        created_at: new Date(),
+        player1: 'Alice',
+        player2: 'Bob',
+        tournament_id: 7,
+        match: 1,
+      },
+    });
+    vi.mocked(db.selectFrom).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          executeTakeFirst: vi.fn().mockResolvedValue({ require_submitter_identity: false }),
+        }),
+      }),
+    } as any);
+    vi.mocked(validateSubmitter).mockResolvedValue({ success: true, submitterToken: null });
+  });
+
+  const submit = () =>
+    POST(new Request('http://localhost/api/qr-match/submit', {
+      method: 'POST',
+      body: JSON.stringify({ matchId: 'test-match-123', player1_hits: 5, player2_hits: 3, winner: 'Alice' }),
+    }));
+
+  it('rejects a result when a fencer withdrew after the code was generated (409)', async () => {
+    vi.mocked(getWithdrawnPlayers).mockResolvedValueOnce({ success: true, value: ['Bob'] });
+    const response = await submit();
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe('Withdrawn: Bob');
+    expect(response.headers.get('Access-Control-Allow-Methods')).toBe('POST, OPTIONS');
+    expect(getWithdrawnPlayers).toHaveBeenCalledWith(7, ['Alice', 'Bob']);
+    expect(updateMatch).not.toHaveBeenCalled();
+    expect(addMatch).not.toHaveBeenCalled();
+    expect(removeQRMatch).not.toHaveBeenCalled();
+  });
+
+  it('fails (500) when the withdrawal check fails', async () => {
+    vi.mocked(getWithdrawnPlayers).mockResolvedValueOnce({ success: false, error: 'db down' });
+    const response = await submit();
+    expect(response.status).toBe(500);
+    expect(response.headers.get('Access-Control-Allow-Methods')).toBe('POST, OPTIONS');
+    expect(updateMatch).not.toHaveBeenCalled();
+    expect(addMatch).not.toHaveBeenCalled();
   });
 });

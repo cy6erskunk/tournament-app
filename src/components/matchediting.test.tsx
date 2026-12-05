@@ -79,6 +79,7 @@ describe('EditMatch - Priority Wins', () => {
       bracket_match: null,
       bracket_seed: null,
       pool_id: null,
+      withdrawn: false,
     },
     matches: [existingMatch],
   };
@@ -90,6 +91,7 @@ describe('EditMatch - Priority Wins', () => {
       bracket_match: null,
       bracket_seed: null,
       pool_id: null,
+      withdrawn: false,
     },
     matches: [existingMatch],
   };
@@ -116,6 +118,7 @@ describe('EditMatch - Priority Wins', () => {
         bracket_match: null,
         bracket_seed: null,
         pool_id: null,
+        withdrawn: false,
       },
       matches: [drawMatch],
     };
@@ -127,6 +130,7 @@ describe('EditMatch - Priority Wins', () => {
         bracket_match: null,
         bracket_seed: null,
         pool_id: null,
+        withdrawn: false,
       },
       matches: [drawMatch],
     };

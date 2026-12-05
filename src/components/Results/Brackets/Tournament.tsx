@@ -50,7 +50,10 @@ export default function Tournament() {
 
   const getMatchByPlayer = (player: Player, round: Round) => {
     return round.matches.find(
-      (match) => match.player1 === player || match.player2 === player,
+      // By name: the bracket works on copies of the context's players
+      (match) =>
+        match.player1?.player.player_name === player.player.player_name ||
+        match.player2?.player.player_name === player.player.player_name,
     );
   };
 
@@ -204,13 +207,31 @@ export default function Tournament() {
             return;
           }
 
+          // Bye: the lone fencer advances, unless they have withdrawn
           if (!p1.futurePlayer || !p2.futurePlayer) {
-            advancers.set(i, p);
+            advancers.set(
+              i,
+              p.player.player.withdrawn ? { player: null, futurePlayer: false } : p,
+            );
             return;
           }
 
           // Tries to find if the players have a match between them
           const match = getMatchByPlayer(p.player, round);
+
+          // A bout already fenced stands. Otherwise, if a fencer has withdrawn,
+          // their opponent advances by walkover (both withdrawn: nobody does)
+          if (!match?.winner && p1.player && p2.player) {
+            const w1 = p1.player.player.withdrawn;
+            const w2 = p2.player.player.withdrawn;
+            if (w1 || w2) {
+              advancers.set(
+                i,
+                w1 && w2 ? { player: null, futurePlayer: false } : w1 ? p2 : p1,
+              );
+              return;
+            }
+          }
 
           // If no match found, don't advance either player
           if (!match) {

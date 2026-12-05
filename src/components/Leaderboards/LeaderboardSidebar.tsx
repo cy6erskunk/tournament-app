@@ -4,6 +4,7 @@ import { useTournamentContext } from "@/context/TournamentContext";
 import { LeaderboardBuilder } from "@/helpers/leaderboardSort";
 import { Player } from "@/types/Player";
 import { PoolRow } from "@/database/getPools";
+import { annulWithdrawnBouts, withdrawnLast } from "@/helpers/withdrawal";
 import { TrophyIcon } from "@heroicons/react/24/solid";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -14,11 +15,13 @@ interface PlayerRowProps {
 }
 
 function PlayerRow({ player, index }: PlayerRowProps) {
+  const t = useTranslations("Leaderboard");
+  const withdrawn = player.player.withdrawn;
   return (
     <tr className="*:text-center *:py-4 odd:bg-white even:bg-gray-100">
       <td className="relative">
-        <p>{index + 1}.</p>
-        {index < 3 && (
+        <p>{withdrawn ? "–" : `${index + 1}.`}</p>
+        {!withdrawn && index < 3 && (
           <div className="absolute inset-y-0 left-6 flex items-center justify-center w-full">
             <TrophyIcon
               className={`w-6 h-6 ${
@@ -32,7 +35,10 @@ function PlayerRow({ player, index }: PlayerRowProps) {
           </div>
         )}
       </td>
-      <td>{player.player.player_name}</td>
+      <td className={withdrawn ? "text-slate-500" : ""}>
+        {player.player.player_name}
+        {withdrawn && <span className="ml-2 text-sm">({t("withdrawn")})</span>}
+      </td>
     </tr>
   );
 }
@@ -44,12 +50,14 @@ interface PoolSectionProps {
 }
 
 function PoolSection({ pool, players, activeRoundId }: PoolSectionProps) {
-  const sorted = new LeaderboardBuilder()
-    .players(players)
-    .round(activeRoundId)
-    .ascending()
-    .column("percentage")
-    .sort();
+  const sorted = withdrawnLast(
+    new LeaderboardBuilder()
+      .players(players)
+      .round(activeRoundId)
+      .ascending()
+      .column("percentage")
+      .sort(),
+  );
 
   return (
     <>
@@ -77,11 +85,15 @@ const LeaderboardSidebar = () => {
     [context.rounds, context.activeRound],
   );
 
-  const allPlayers = useMemo(
-    () =>
-      context.players.filter((player) => player !== null) as NonNullable<Player>[],
-    [context.players],
-  );
+  // Until the bracket is seeded, withdrawn fencers' bouts are annulled for
+  // everyone; once seeded, the pools results stand as fenced
+  const allPlayers = useMemo(() => {
+    const players = context.players.filter(
+      (player) => player !== null,
+    ) as NonNullable<Player>[];
+    const seeded = players.some((p) => p.player.bracket_seed);
+    return seeded ? players : annulWithdrawnBouts(players);
+  }, [context.players]);
 
   const multiplePools = context.pools.length > 1;
 
@@ -92,12 +104,14 @@ const LeaderboardSidebar = () => {
 
   const sortedPlayers = useMemo(() => {
     if (multiplePools) return [];
-    return new LeaderboardBuilder()
-      .players(allPlayers)
-      .round(activeRoundId)
-      .ascending()
-      .column("percentage")
-      .sort();
+    return withdrawnLast(
+      new LeaderboardBuilder()
+        .players(allPlayers)
+        .round(activeRoundId)
+        .ascending()
+        .column("percentage")
+        .sort(),
+    );
   }, [allPlayers, activeRoundId, multiplePools]);
 
   return (
