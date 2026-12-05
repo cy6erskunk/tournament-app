@@ -1,41 +1,46 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { QRAuditLog as QRAuditLogType } from "@/database/getQRAuditLogs";
 
 export default function QRAuditLog() {
   const t = useTranslations("Admin.qrAudit");
   const [logs, setLogs] = useState<QRAuditLogType[]>([]);
-  const [filteredLogs, setFilteredLogs] = useState<QRAuditLogType[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTournament, setSelectedTournament] = useState<string>("all");
   const [selectedSubmitter, setSelectedSubmitter] = useState<string>("all");
 
-  const fetchLogs = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await fetch("/api/admin/qr-audit");
-      if (!response.ok) {
-        throw new Error(t("errorFetchingLogs"));
-      }
-      const data = await response.json();
-      setLogs(data);
-      setFilteredLogs(data);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("unknownError"));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
+  // State is only set in promise callbacks, never synchronously, so this is
+  // safe to call from an effect (react-hooks/set-state-in-effect).
+  const fetchLogs = useCallback(
+    () =>
+      fetch("/api/admin/qr-audit")
+        .then(async (response) => {
+          if (!response.ok) {
+            throw new Error(t("errorFetchingLogs"));
+          }
+          return (await response.json()) as QRAuditLogType[];
+        })
+        .then((data) => {
+          setLogs(data);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : t("unknownError"));
+        })
+        .finally(() => {
+          setLoading(false);
+        }),
+    [t]
+  );
 
   useEffect(() => {
     void fetchLogs();
   }, [fetchLogs]);
 
-  useEffect(() => {
+  const filteredLogs = useMemo(() => {
     let filtered = logs;
 
     if (selectedTournament !== "all") {
@@ -50,7 +55,7 @@ export default function QRAuditLog() {
       );
     }
 
-    setFilteredLogs(filtered);
+    return filtered;
   }, [selectedTournament, selectedSubmitter, logs]);
 
   const formatDate = (timestamp: Date | string | null) => {
