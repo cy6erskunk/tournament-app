@@ -173,13 +173,13 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
       value: [
         // 1 bout, 100%: must NOT be top seed (leaderboard ranks <2 bouts last)
         player("Solo", [bout("Solo", true, POOLS_ROUND)]),
-        // 0/3 in pools, but elimination wins must be ignored
+        // 0/3 in pools; its 10 elimination wins (10/13 = 77% overall) would
+        // put it first if other rounds were counted
         player("Cat", [
           bout("Cat", false, POOLS_ROUND),
           bout("Cat", false, POOLS_ROUND),
           bout("Cat", false, POOLS_ROUND),
-          bout("Cat", true, ELIM_ROUND),
-          bout("Cat", true, ELIM_ROUND),
+          ...Array.from({ length: 10 }, () => bout("Cat", true, ELIM_ROUND)),
         ]),
         // 2/3 = 67%
         player("Bob", [
@@ -214,7 +214,30 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
     expect(byName.Ace.player).toMatchObject({ bracket_match: 1, bracket_seed: 1 });
     expect(byName.Bob.player).toMatchObject({ bracket_match: 2, bracket_seed: 2 });
     // Full match history is returned, not just the pools-round bouts
-    expect(byName.Cat.matches).toHaveLength(5);
+    expect(byName.Cat.matches).toHaveLength(13);
+  });
+
+  it("ranks by win percentage, not by number of wins", async () => {
+    vi.mocked(getTournamentPlayers).mockResolvedValue({
+      success: true,
+      value: [
+        // 4/8 = 50%: more wins, lower percentage
+        player("Many", [
+          ...Array.from({ length: 4 }, () => bout("Many", true, POOLS_ROUND)),
+          ...Array.from({ length: 4 }, () => bout("Many", false, POOLS_ROUND)),
+        ]),
+        // 2/2 = 100%
+        player("Few", [bout("Few", true, POOLS_ROUND), bout("Few", true, POOLS_ROUND)]),
+      ],
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(200);
+    expect(seededArg()).toEqual([
+      ["Few", 1, 1],
+      ["Many", 1, 2],
+    ]);
   });
 
   it("breaks win-percentage ties by hit index", async () => {

@@ -406,18 +406,26 @@ describe("selectFiles", () => {
 });
 
 describe("toMutatePattern", () => {
-  it("escapes Next.js dynamic route segments so Stryker matches the file literally", () => {
-    expect(toMutatePattern("src/app/api/t/[tournamentId]/s/[poolsRoundId]/route.ts")).toBe(
-      "src/app/api/t/\\[tournamentId\\]/s/\\[poolsRoundId\\]/route.ts",
-    );
-  });
+  const route = "src/app/api/t/[tournamentId]/s/[poolsRoundId]/route.ts";
 
-  it("escapes every glob metacharacter", () => {
-    expect(toMutatePattern("a*b?c{d}(e)!f+g@h")).toBe("a\\*b\\?c\\{d\\}\\(e\\)\\!f\\+g\\@h");
+  it("wraps glob characters in one-character classes", () => {
+    expect(toMutatePattern(route)).toBe("src/app/api/t/[[]tournamentId[]]/s/[[]poolsRoundId[]]/route.ts");
+    expect(toMutatePattern("a*b?c{d}(e)")).toBe("a[*]b[?]c[{]d[}][(]e[)]");
   });
 
   it("leaves plain paths unchanged", () => {
     expect(toMutatePattern("src/helpers/leaderboardSort.ts")).toBe("src/helpers/leaderboardSort.ts");
+  });
+
+  it("matches exactly the original file with Stryker's own file matcher", async () => {
+    const { FileMatcher } = await import(
+      "../../node_modules/@stryker-mutator/core/dist/src/config/file-matcher.js"
+    );
+    const matcher = new FileMatcher(toMutatePattern(route), false);
+    expect(matcher.matches(route)).toBe(true);
+    expect(matcher.matches("src/app/api/t/t/s/p/route.ts")).toBe(false);
+    // Unescaped, the brackets are character classes and the file is skipped
+    expect(new FileMatcher(route, false).matches(route)).toBe(false);
   });
 });
 
