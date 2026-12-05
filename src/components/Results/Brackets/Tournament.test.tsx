@@ -433,6 +433,112 @@ describe("Brackets/Tournament — seed from pools round", () => {
       expect(setPlayers).toHaveBeenCalledWith(seededPlayers);
     });
   });
+
+  // ── Visibility edge cases ──
+
+  function renderSeedView(overrides: Record<string, unknown>) {
+    mockUseTournamentContext.mockReturnValue({
+      ...baseTournamentContext,
+      activeRound: 2,
+      rounds: [poolsRound, elimRound],
+      players: [aliceWithPoolMatch, bobWithPoolMatch],
+      ...overrides,
+    });
+    mockUseUserContext.mockReturnValue(adminUser);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Tournament />
+      </NextIntlClientProvider>,
+    );
+    return screen.queryByText("Seed bracket from pools round");
+  }
+
+  it("does not show the button when the active round is itself a pools round", () => {
+    const pools2 = { id: 7, tournament_id: 1, round_order: 2, type: "pools" };
+    expect(renderSeedView({ rounds: [poolsRound, pools2] })).toBeNull();
+  });
+
+  it("does not show the button when the only pools round comes after the active elimination round", () => {
+    const elimFirst = { id: 6, tournament_id: 1, round_order: 1, type: "elimination" };
+    const poolsLater = { id: 5, tournament_id: 1, round_order: 2, type: "pools" };
+    expect(renderSeedView({ activeRound: 1, rounds: [elimFirst, poolsLater] })).toBeNull();
+  });
+
+  it("does not show the button when any player is already seeded", () => {
+    expect(
+      renderSeedView({
+        players: [
+          { ...aliceWithPoolMatch, player: { ...aliceWithPoolMatch.player, bracket_seed: 1 } },
+          bobWithPoolMatch,
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  // ── Click behaviour ──
+
+  function stubFetch(impl: () => Promise<unknown>) {
+    const fetchMock = vi.fn().mockImplementation(impl);
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("seeds from the most recent preceding pools round", async () => {
+    const pools1 = { id: 5, tournament_id: 1, round_order: 1, type: "pools" };
+    const pools2 = { id: 7, tournament_id: 1, round_order: 2, type: "pools" };
+    const elim3 = { id: 8, tournament_id: 1, round_order: 3, type: "elimination" };
+    const fetchMock = stubFetch(() =>
+      Promise.resolve({ ok: true, text: () => Promise.resolve("[]") }),
+    );
+
+    fireEvent.click(renderSeedView({ activeRound: 3, rounds: [pools1, pools2, elim3] })!);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/tournament/1/seed-from-pools/7", {
+        method: "POST",
+      });
+    });
+  });
+
+  it("sets loading on, then off, around a successful request", async () => {
+    const setLoading = vi.fn();
+    const setPlayers = vi.fn();
+    stubFetch(() => Promise.resolve({ ok: true, text: () => Promise.resolve("[]") }));
+
+    fireEvent.click(renderSeedView({ setLoading, setPlayers })!);
+
+    await waitFor(() => expect(setLoading).toHaveBeenCalledTimes(2));
+    expect(setLoading.mock.calls).toEqual([[true], [false]]);
+    expect(setPlayers).toHaveBeenCalledWith([]);
+  });
+
+  it.each([
+    ["the response is not ok", () => Promise.resolve({ ok: false, text: () => Promise.resolve("nope") })],
+    ["the body is not JSON", () => Promise.resolve({ ok: true, text: () => Promise.resolve("not json") })],
+    ["fetch rejects", () => Promise.reject(new Error("network down"))],
+  ])("leaves players unchanged and stops loading when %s", async (_label, impl) => {
+    const setLoading = vi.fn();
+    const setPlayers = vi.fn();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    stubFetch(impl);
+
+    fireEvent.click(renderSeedView({ setLoading, setPlayers })!);
+
+    await waitFor(() => expect(setLoading).toHaveBeenLastCalledWith(false));
+    expect(setLoading).toHaveBeenNthCalledWith(1, true);
+    expect(setPlayers).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("does nothing when clicked while already loading", () => {
+    const setLoading = vi.fn();
+    const fetchMock = stubFetch(() => Promise.resolve({ ok: true, text: () => Promise.resolve("[]") }));
+
+    fireEvent.click(renderSeedView({ loading: true, setLoading })!);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(setLoading).not.toHaveBeenCalled();
+  });
 });
 
 afterEach(() => {

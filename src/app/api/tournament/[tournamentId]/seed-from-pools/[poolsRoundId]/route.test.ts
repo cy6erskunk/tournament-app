@@ -1,0 +1,282 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { POST } from "./route";
+import { getRounds } from "@/database/getRounds";
+import { getTournamentPlayers } from "@/database/getTournamentPlayers";
+import { updatePlayersBracketSeeding } from "@/database/newPlayer";
+import { getSession } from "@/helpers/getsession";
+import type { Player } from "@/types/Player";
+import type { MatchRow } from "@/types/MatchTypes";
+
+vi.mock("@/database/getRounds", () => ({ getRounds: vi.fn() }));
+vi.mock("@/database/getTournamentPlayers", () => ({
+  getTournamentPlayers: vi.fn(),
+}));
+vi.mock("@/database/newPlayer", () => ({
+  updatePlayersBracketSeeding: vi.fn(),
+}));
+vi.mock("@/helpers/getsession", () => ({ getSession: vi.fn() }));
+
+const TID = 7;
+const POOLS_ROUND = 5;
+const ELIM_ROUND = 6;
+
+const rounds = [
+  { id: POOLS_ROUND, tournament_id: TID, round_order: 1, type: "pools" as const },
+  { id: ELIM_ROUND, tournament_id: TID, round_order: 2, type: "elimination" as const },
+];
+
+let matchId = 0;
+function bout(
+  name: string,
+  won: boolean,
+  roundId: number,
+  hits: [number, number] = won ? [5, 2] : [2, 5],
+): MatchRow {
+  return {
+    id: ++matchId,
+    match: 1,
+    player1: name,
+    player2: "Opponent",
+    player1_hits: hits[0],
+    player2_hits: hits[1],
+    tournament_id: TID,
+    round_id: roundId,
+    winner: won ? name : "Opponent",
+    submitted_by_token: null,
+    submitted_at: null,
+  };
+}
+
+function player(name: string, matches: MatchRow[]): Player {
+  return {
+    player: {
+      player_name: name,
+      tournament_id: TID,
+      bracket_match: null,
+      bracket_seed: null,
+      pool_id: 1,
+    },
+    matches,
+  };
+}
+
+const params = (tournamentId: string, poolsRoundId: string) => ({
+  params: Promise.resolve({ tournamentId, poolsRoundId }),
+});
+const request = () =>
+  new Request(`http://localhost/api/tournament/${TID}/seed-from-pools/${POOLS_ROUND}`, {
+    method: "POST",
+  });
+
+function seededArg() {
+  const arg = vi.mocked(updatePlayersBracketSeeding).mock.calls[0][0];
+  return arg.map((p) => [
+    p.player.player_name,
+    p.player.bracket_match,
+    p.player.bracket_seed,
+  ]);
+}
+
+describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getSession).mockResolvedValue({
+      success: true,
+      value: { name: "admin", role: "admin" },
+    });
+    vi.mocked(getRounds).mockResolvedValue({ success: true, value: rounds });
+    vi.mocked(updatePlayersBracketSeeding).mockImplementation((players) =>
+      Promise.resolve({ success: true, value: players.length }),
+    );
+  });
+
+  it("returns 403 for anonymous callers without touching the DB", async () => {
+    vi.mocked(getSession).mockResolvedValue({ success: false, error: "No cookie found" });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(403);
+    expect(getRounds).not.toHaveBeenCalled();
+    expect(updatePlayersBracketSeeding).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 for non-admin users", async () => {
+    vi.mocked(getSession).mockResolvedValue({
+      success: true,
+      value: { name: "bob", role: "user" },
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(403);
+    expect(getRounds).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["abc", `${POOLS_ROUND}`],
+    [`${TID}`, "1.5"],
+  ])("returns 400 for invalid ids (%s, %s)", async (tid, rid) => {
+    const response = await POST(request(), params(tid, rid));
+
+    expect(response.status).toBe(400);
+    expect(getRounds).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when rounds cannot be fetched", async () => {
+    vi.mocked(getRounds).mockResolvedValue({ success: false, error: "db down" });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(400);
+    expect(getTournamentPlayers).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when the round does not belong to the tournament", async () => {
+    const response = await POST(request(), params(`${TID}`, "999"));
+
+    expect(response.status).toBe(400);
+    expect(getRounds).toHaveBeenCalledWith(TID);
+    expect(getTournamentPlayers).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when the round is not a pools round", async () => {
+    const response = await POST(request(), params(`${TID}`, `${ELIM_ROUND}`));
+
+    expect(response.status).toBe(400);
+    expect(getTournamentPlayers).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when players cannot be fetched", async () => {
+    vi.mocked(getTournamentPlayers).mockResolvedValue({ success: false, error: "db down" });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(400);
+    expect(updatePlayersBracketSeeding).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 with fewer than two players", async () => {
+    vi.mocked(getTournamentPlayers).mockResolvedValue({
+      success: true,
+      value: [player("Alone", [bout("Alone", true, POOLS_ROUND)])],
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(400);
+    expect(updatePlayersBracketSeeding).not.toHaveBeenCalled();
+  });
+
+  it("seeds in leaderboard order: pools-round bouts only, fewer than 2 bouts last", async () => {
+    vi.mocked(getTournamentPlayers).mockResolvedValue({
+      success: true,
+      value: [
+        // 1 bout, 100%: must NOT be top seed (leaderboard ranks <2 bouts last)
+        player("Solo", [bout("Solo", true, POOLS_ROUND)]),
+        // 0/3 in pools, but elimination wins must be ignored
+        player("Cat", [
+          bout("Cat", false, POOLS_ROUND),
+          bout("Cat", false, POOLS_ROUND),
+          bout("Cat", false, POOLS_ROUND),
+          bout("Cat", true, ELIM_ROUND),
+          bout("Cat", true, ELIM_ROUND),
+        ]),
+        // 2/3 = 67%
+        player("Bob", [
+          bout("Bob", true, POOLS_ROUND),
+          bout("Bob", true, POOLS_ROUND),
+          bout("Bob", false, POOLS_ROUND),
+        ]),
+        // 3/4 = 75%
+        player("Ace", [
+          bout("Ace", true, POOLS_ROUND),
+          bout("Ace", true, POOLS_ROUND),
+          bout("Ace", true, POOLS_ROUND),
+          bout("Ace", false, POOLS_ROUND),
+        ]),
+      ],
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(200);
+    // Ranking: Ace(1) Bob(2) Cat(3) Solo(4); 4-player bracket pairs 1v4, 3v2
+    expect(seededArg()).toEqual([
+      ["Ace", 1, 1],
+      ["Solo", 1, 4],
+      ["Cat", 2, 3],
+      ["Bob", 2, 2],
+    ]);
+
+    const body = (await response.json()) as Player[];
+    expect(body.map((p) => p.player.player_name)).toEqual(["Solo", "Cat", "Bob", "Ace"]);
+    const byName = Object.fromEntries(body.map((p) => [p.player.player_name, p]));
+    expect(byName.Ace.player).toMatchObject({ bracket_match: 1, bracket_seed: 1 });
+    expect(byName.Bob.player).toMatchObject({ bracket_match: 2, bracket_seed: 2 });
+    // Full match history is returned, not just the pools-round bouts
+    expect(byName.Cat.matches).toHaveLength(5);
+  });
+
+  it("breaks win-percentage ties by hit index", async () => {
+    vi.mocked(getTournamentPlayers).mockResolvedValue({
+      success: true,
+      value: [
+        player("Low", [
+          bout("Low", true, POOLS_ROUND, [5, 4]),
+          bout("Low", false, POOLS_ROUND, [4, 5]),
+        ]),
+        player("High", [
+          bout("High", true, POOLS_ROUND, [5, 0]),
+          bout("High", false, POOLS_ROUND, [4, 5]),
+        ]),
+      ],
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(200);
+    expect(seededArg()).toEqual([
+      ["High", 1, 1],
+      ["Low", 1, 2],
+    ]);
+  });
+
+  it("gives the top seed a bye with three players", async () => {
+    vi.mocked(getTournamentPlayers).mockResolvedValue({
+      success: true,
+      value: [
+        player("C", [bout("C", false, POOLS_ROUND), bout("C", false, POOLS_ROUND)]),
+        player("A", [bout("A", true, POOLS_ROUND), bout("A", true, POOLS_ROUND)]),
+        player("B", [bout("B", true, POOLS_ROUND), bout("B", false, POOLS_ROUND)]),
+      ],
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(200);
+    // seeds: [[1, bye], [3, 2]]
+    expect(seededArg()).toEqual([
+      ["A", 1, 1],
+      ["C", 2, 3],
+      ["B", 2, 2],
+    ]);
+  });
+
+  it("returns 400 when saving the seeding fails", async () => {
+    vi.mocked(getTournamentPlayers).mockResolvedValue({
+      success: true,
+      value: [
+        player("A", [bout("A", true, POOLS_ROUND), bout("A", true, POOLS_ROUND)]),
+        player("B", [bout("B", false, POOLS_ROUND), bout("B", false, POOLS_ROUND)]),
+      ],
+    });
+    vi.mocked(updatePlayersBracketSeeding).mockResolvedValue({
+      success: false,
+      error: "Error updating player bracket seeding",
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(400);
+  });
+});

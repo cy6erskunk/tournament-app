@@ -31,7 +31,13 @@ function makeTrxMock() {
   const whereMock1 = vi.fn().mockReturnValue({ where: whereMock2 });
   const setMock = vi.fn().mockReturnValue({ where: whereMock1 });
   const updateTableMock = vi.fn().mockReturnValue({ set: setMock });
-  return { updateTable: updateTableMock, execute: executeMock };
+  return {
+    updateTable: updateTableMock,
+    set: setMock,
+    where1: whereMock1,
+    where2: whereMock2,
+    execute: executeMock,
+  };
 }
 
 describe("updatePlayersBracketSeeding", () => {
@@ -51,6 +57,21 @@ describe("updatePlayersBracketSeeding", () => {
     expect(result.success).toBe(true);
     if (result.success) expect(result.value).toBe(2);
     expect(trx.updateTable).toHaveBeenCalledTimes(2);
+    expect(trx.updateTable).toHaveBeenNthCalledWith(1, "tournament_players");
+    expect(trx.updateTable).toHaveBeenNthCalledWith(2, "tournament_players");
+    expect(trx.set.mock.calls).toEqual([
+      [{ bracket_match: 1, bracket_seed: 1 }],
+      [{ bracket_match: 1, bracket_seed: 2 }],
+    ]);
+    expect(trx.where1.mock.calls).toEqual([
+      ["player_name", "=", "Alice"],
+      ["player_name", "=", "Bob"],
+    ]);
+    expect(trx.where2.mock.calls).toEqual([
+      ["tournament_id", "=", 1],
+      ["tournament_id", "=", 1],
+    ]);
+    expect(trx.execute).toHaveBeenCalledTimes(2);
   });
 
   it("returns success with 0 when player list is empty", async () => {
@@ -73,7 +94,9 @@ describe("updatePlayersBracketSeeding", () => {
     const result = await updatePlayersBracketSeeding(players);
 
     expect(result.success).toBe(true);
+    if (result.success) expect(result.value).toBe(1);
     expect(trx.updateTable).toHaveBeenCalledTimes(1);
+    expect(trx.where1).toHaveBeenCalledWith("player_name", "=", "Alice");
   });
 
   it("returns failure when the transaction throws", async () => {

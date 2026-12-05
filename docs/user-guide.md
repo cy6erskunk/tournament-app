@@ -21,7 +21,7 @@ A comprehensive guide for users of the Tournament App — covering all use cases
 The Tournament App is a web application for managing fencing tournaments for Helsingin Miekkailijat (Helsinki Fencers). It supports:
 
 - **Round-based tournament model** — tournaments are composed of ordered rounds, each typed as `pools` (round-robin) or `elimination` (bracket)
-- **Round-robin pools** — every player in a pool fences every other player; multiple pools share a single ranking
+- **Round-robin pools** — every player in a pool fences every other player; with multiple pools, each pool is ranked separately
 - **Bracket (elimination) rounds** — single-elimination brackets with seeding
 - **QR code match submissions** — external devices submit match results by scanning QR codes
 - **Multi-language interface** — Finnish, English, Swedish, Estonian
@@ -80,7 +80,7 @@ One `pools` round, all players in a single pool. Every player fences every other
 
 ### Multi-Pool Round-Robin
 
-One or two `pools` rounds, with players divided into groups. Each pool has its own match table, but all players share a single unified ranking.
+One or two `pools` rounds, with players divided into groups. Each pool has its own match table and its own ranking.
 
 **Best for**: Large groups (16+ players), qualifying rounds, club nights with many fencers.
 
@@ -88,14 +88,14 @@ One or two `pools` rounds, with players divided into groups. Each pool has its o
 - Create 2+ pools with auto-generated names (Pool 1, Pool 2, ...)
 - Assign players to pools
 - Each pool shows its own match matrix
-- Single leaderboard ranks all players across all pools
+- The leaderboard shows a separate ranking for each pool (players without a pool appear under "Unassigned")
 - Players can be reassigned between pools
 
 A **double round-robin** is represented as two separate `pools` rounds — players fence the same opponents twice, once in each round.
 
 ### Bracket (Elimination)
 
-One `elimination` round. Players are seeded based on results from a previous tournament (typically a round-robin qualifier).
+One `elimination` round. Players are seeded based on results from a previous tournament (typically a round-robin qualifier), or, when the elimination round follows a `pools` round in the same tournament, from that pools round's results (**Seed bracket from pools round**).
 
 **Best for**: Finals and championship rounds, follow-up to round-robin qualifiers, quick resolution with a clear winner.
 
@@ -107,7 +107,7 @@ One `elimination` round. Players are seeded based on results from a previous tou
 
 ### Pools + Elimination (common club championship format)
 
-Run pool round(s) first, then seed an elimination bracket from the standings. This is done by creating two separate tournaments — a round-robin for the group stage and a brackets tournament for the finals — and using the seeding tool to transfer results.
+Run pool round(s) first, then seed an elimination bracket from the standings. Within one tournament, add a `pools` round followed by an `elimination` round; on the elimination round an admin clicks **Seed bracket from pools round** to seed the bracket from the most recent preceding pools round. Players are ranked as on a single combined leaderboard for that round (fewer than 2 bouts last, then win %, then hit index), across all pools. Alternatively, create two separate tournaments — a round-robin for the group stage and a brackets tournament for the finals — and use the seeding tool to transfer results.
 
 ---
 
@@ -171,7 +171,7 @@ Run pool round(s) first, then seed an elimination bracket from the standings. Th
 3. Assigns 8 players to each pool
 4. Each pool completes their matches
 5. Between rounds, admin can reassign players to different pools for the next rotation
-6. Overall leaderboard tracks performance across all pools
+6. The leaderboard ranks each pool separately
 
 ### Use Case 6: Inter-Club Friendly Match
 

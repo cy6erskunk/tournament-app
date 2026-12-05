@@ -35,6 +35,16 @@ export function selectFiles({ explicit, changed, exists }) {
   return { files, rejected: [], skipped: changed.filter((f) => !files.includes(f)) };
 }
 
+/**
+ * A file path as a literal Stryker `--mutate` pattern. Stryker reads each entry
+ * as a glob, so Next.js route segments like `[tournamentId]` would otherwise be
+ * character classes that match nothing, and the file would be silently skipped.
+ * @param {string} file
+ */
+export function toMutatePattern(file) {
+  return file.replace(/[*?[\]{}()!+@\\]/g, "\\$&");
+}
+
 const DETECTED = new Set(["Killed", "Timeout"]);
 const UNDETECTED = new Set(["Survived", "NoCoverage"]);
 

@@ -8,7 +8,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { git, reviewState } from "./lib.mjs";
-import { formatScore, META_FILE, readJson, REPORT_DIR, REPORT_FILE, selectFiles, summarizeReport } from "./mutation.mjs";
+import { formatScore, META_FILE, readJson, REPORT_DIR, REPORT_FILE, selectFiles, summarizeReport, toMutatePattern } from "./mutation.mjs";
 
 const cwd = process.cwd();
 
@@ -42,7 +42,7 @@ if (!files.length) {
 }
 
 console.log(`Mutating ${files.length} file(s):\n  ${files.join("\n  ")}`);
-const run = spawnSync("npx", ["stryker", "run", "--mutate", files.join(",")], {
+const run = spawnSync("npx", ["stryker", "run", "--mutate", files.map(toMutatePattern).join(",")], {
   cwd,
   stdio: "inherit",
 });
