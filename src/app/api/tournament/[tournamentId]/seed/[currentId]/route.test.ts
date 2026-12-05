@@ -82,6 +82,30 @@ describe("GET /api/tournament/[tournamentId]/seed/[currentId]", () => {
     expect(addPlayers).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      "two elimination rounds",
+      [
+        { id: 2, tournament_id: TARGET, round_order: 1, type: "elimination" as const },
+        { id: 3, tournament_id: TARGET, round_order: 2, type: "elimination" as const },
+      ],
+    ],
+    [
+      "pools rounds followed only by pools rounds",
+      [
+        { id: 2, tournament_id: TARGET, round_order: 1, type: "pools" as const },
+        { id: 3, tournament_id: TARGET, round_order: 2, type: "pools" as const },
+      ],
+    ],
+  ])("seeds a tournament with %s", async (_label, rounds) => {
+    vi.mocked(getRounds).mockResolvedValue({ success: true, value: rounds });
+
+    const response = await GET(request(), params());
+
+    expect(response.status).toBe(200);
+    expect(addPlayers).toHaveBeenCalled();
+  });
+
   it("returns 400 when the target's rounds cannot be fetched", async () => {
     vi.mocked(getRounds).mockResolvedValue({ success: false, error: "db down" });
 

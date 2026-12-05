@@ -487,6 +487,43 @@ describe("Brackets/Tournament — seed from pools round", () => {
     expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
   });
 
+  it("still offers it for a tournament of two elimination rounds", () => {
+    renderSeedView({ players: [], rounds: twoEliminationRounds, activeRound: 2 });
+    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
+  });
+
+  it("still offers it when pools rounds are followed only by pools rounds", () => {
+    const pools1 = { id: 5, tournament_id: 1, round_order: 1, type: "pools" };
+    const pools2 = { id: 7, tournament_id: 1, round_order: 2, type: "pools" };
+    renderSeedView({ players: [], rounds: [pools1, pools2], activeRound: 2 });
+    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
+  });
+
+  it("hides it as soon as rounds change so that an elimination round follows pools", () => {
+    const elim1 = { id: 6, tournament_id: 1, round_order: 1, type: "elimination" };
+    const ctx = { ...baseTournamentContext, players: [], activeRound: 1 };
+    mockUseUserContext.mockReturnValue(adminUser);
+    mockUseTournamentContext.mockReturnValue({ ...ctx, rounds: [elim1] });
+    const view = () => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Tournament />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(view());
+    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
+
+    mockUseTournamentContext.mockReturnValue({
+      ...ctx,
+      rounds: [
+        elim1,
+        { id: 5, tournament_id: 1, round_order: 2, type: "pools" },
+        { id: 7, tournament_id: 1, round_order: 3, type: "elimination" },
+      ],
+    });
+    rerender(view());
+    expect(screen.queryByText("Select a tournament to seed from")).toBeNull();
+  });
+
   it("does not offer it on any round once an elimination round follows a pools round", () => {
     const rounds = [
       { id: 6, tournament_id: 1, round_order: 1, type: "elimination" },
