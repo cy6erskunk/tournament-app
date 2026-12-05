@@ -14,30 +14,42 @@ export default function DeviceManagement() {
     null,
   );
 
-  const fetchDevices = async () => {
-    try {
-      setLoading(true);
-      const response = await fetch("/api/admin/devices");
-      if (!response.ok) {
-        throw new Error("Failed to fetch devices");
-      }
-      const data = await response.json();
-      setDevices(data);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // State is only set inside .then/.catch/.finally callbacks. Don't convert
+  // this to async/await: react-hooks/set-state-in-effect flags an effect that
+  // calls an async function which sets state, even when it's after an await.
+  const fetchDevices = () =>
+    fetch("/api/admin/devices")
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error("Failed to fetch devices");
+        }
+        return (await response.json()) as DeviceInfo[];
+      })
+      .then((data) => {
+        setDevices(data);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Unknown error");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
 
   useEffect(() => {
     void fetchDevices();
   }, []);
 
+  // Initial load relies on `loading` starting as true; later refreshes set it
+  // here (in event handlers) rather than synchronously inside an effect.
+  const refreshDevices = () => {
+    setLoading(true);
+    void fetchDevices();
+  };
+
   const handleDeviceDeleted = () => {
     setDeletingDevice(null);
-    void fetchDevices();
+    refreshDevices();
   };
 
   const formatDate = (timestamp: Date | string) => {

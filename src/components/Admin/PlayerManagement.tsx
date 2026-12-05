@@ -14,32 +14,45 @@ export default function PlayerManagement() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<string | null>(null);
 
-  const fetchPlayers = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/admin/players");
-      if (!res.ok) throw new Error("Failed to fetch players");
-      setAllPlayers(await res.json());
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // State is only set inside .then/.catch/.finally callbacks. Don't convert
+  // this to async/await: react-hooks/set-state-in-effect flags an effect that
+  // calls an async function which sets state, even when it's after an await.
+  const fetchPlayers = () =>
+    fetch("/api/admin/players")
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Failed to fetch players");
+        return (await res.json()) as string[];
+      })
+      .then((data) => {
+        setAllPlayers(data);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Unknown error");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
 
   useEffect(() => {
     void fetchPlayers();
   }, []);
 
+  // Initial load relies on `loading` starting as true; later refreshes set it
+  // here (in event handlers) rather than synchronously inside an effect.
+  const refreshPlayers = () => {
+    setLoading(true);
+    void fetchPlayers();
+  };
+
   const handlePlayerCreated = () => {
     setCreateModalOpen(false);
-    void fetchPlayers();
+    refreshPlayers();
   };
 
   const handlePlayerEdited = () => {
     setEditingPlayer(null);
-    void fetchPlayers();
+    refreshPlayers();
   };
 
   if (loading) {

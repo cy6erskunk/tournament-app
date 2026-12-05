@@ -17,40 +17,52 @@ export default function UserManagement() {
   const [editingUser, setEditingUser] = useState<UserInfo | null>(null);
   const [deletingUser, setDeletingUser] = useState<UserInfo | null>(null);
 
-  const fetchUsers = async () => {
-    try {
-      setLoading(true);
-      const response = await fetch("/api/admin/users");
-      if (!response.ok) {
-        throw new Error("Failed to fetch users");
-      }
-      const data = await response.json();
-      setUsers(data);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // State is only set inside .then/.catch/.finally callbacks. Don't convert
+  // this to async/await: react-hooks/set-state-in-effect flags an effect that
+  // calls an async function which sets state, even when it's after an await.
+  const fetchUsers = () =>
+    fetch("/api/admin/users")
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error("Failed to fetch users");
+        }
+        return (await response.json()) as UserInfo[];
+      })
+      .then((data) => {
+        setUsers(data);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Unknown error");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
 
   useEffect(() => {
     void fetchUsers();
   }, []);
 
+  // Initial load relies on `loading` starting as true; later refreshes set it
+  // here (in event handlers) rather than synchronously inside an effect.
+  const refreshUsers = () => {
+    setLoading(true);
+    void fetchUsers();
+  };
+
   const handleUserCreated = () => {
     setCreateModalOpen(false);
-    void fetchUsers();
+    refreshUsers();
   };
 
   const handleUserUpdated = () => {
     setEditingUser(null);
-    void fetchUsers();
+    refreshUsers();
   };
 
   const handleUserDeleted = () => {
     setDeletingUser(null);
-    void fetchUsers();
+    refreshUsers();
   };
 
   if (loading) {
