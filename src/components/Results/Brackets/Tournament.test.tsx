@@ -13,7 +13,12 @@ vi.mock("@/actions/tournaments", () => ({
     .mockResolvedValue({ success: true, value: [] }),
 }));
 
-const mockUseUserContext = vi.fn(() => ({ user: null, setUser: vi.fn() }));
+const mockUseUserContext = vi.fn<
+  () => {
+    user: { role: string; username: string } | null;
+    setUser: ReturnType<typeof vi.fn>;
+  }
+>(() => ({ user: null, setUser: vi.fn() }));
 vi.mock("@/context/UserContext", () => ({
   useUserContext: () => mockUseUserContext(),
 }));
