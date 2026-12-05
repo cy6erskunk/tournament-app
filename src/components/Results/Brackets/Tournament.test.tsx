@@ -735,6 +735,8 @@ describe("Brackets/Tournament — withdrawn fencers", () => {
     ]);
     expect(names("Dan")).toHaveLength(2);
     expect(names("Ann")).toHaveLength(1);
+    // Ann lost the bout: her box isn't drawn as a walkover win
+    expect(names("Ann")[0].closest(".rounded-md")!.className).not.toContain("bg-green-500");
   });
 
   it("advances the winner of a fenced bout", () => {
@@ -817,23 +819,37 @@ describe("Brackets/Tournament — withdrawn fencers", () => {
     expect(names("Bea")).toHaveLength(3);
   });
 
-  it("keeps a slot pending while both bouts feeding it are unplayed", () => {
-    // 16 fencers, 4 rounds. Bouts 1 and 2 of round 1 are unplayed, so the slot
-    // they feed in round 3 is still to be decided: C1, who won through bouts
-    // 3 and then the round-2 bout, waits in round 3 and doesn't reach the final
-    const names16 = ["A", "B", "C", "D", "E", "F", "G", "H"];
+  // 16 fencers, 4 rounds, bracket match n is letter n (A1/A2, B1/B2, ...).
+  // C1 beats C2 and D1 beats D2 in round 1, then C1 beats D1 in round 2.
+  // Returns how many times C1 is drawn: 3 if they wait in round 3 for the
+  // A/B side to be decided, 4 if that side is empty and they get a bye.
+  function c1Draws(withdrawn: string[]) {
     const c = bout(1, 3, "C1", "C2", "C1");
     const d = bout(2, 4, "D1", "D2", "D1");
     const cd = bout(3, 2, "C1", "D1", "C1");
     const matchesOf: Record<string, Player["matches"]> = {
       C1: [c, cd], C2: [c], D1: [d, cd], D2: [d],
     };
-    const players = names16.flatMap((letter, i) => [
-      fencer(`${letter}1`, i + 1, i + 1, false, matchesOf[`${letter}1`] ?? []),
-      fencer(`${letter}2`, i + 1, 16 - i, false, matchesOf[`${letter}2`] ?? []),
-    ]);
+    const players = ["A", "B", "C", "D", "E", "F", "G", "H"].flatMap((letter, i) =>
+      [1, 2].map((n) => {
+        const name = `${letter}${n}`;
+        return fencer(name, i + 1, n === 1 ? i + 1 : 16 - i, withdrawn.includes(name), matchesOf[name] ?? []);
+      }),
+    );
     renderBracket(players);
-    expect(names("C1")).toHaveLength(3);
+    return names("C1").length;
+  }
+
+  it("keeps a slot pending while both bouts feeding it are unplayed", () => {
+    expect(c1Draws([])).toBe(3);
+  });
+
+  it("keeps a slot pending while one bout feeding it is unplayed and the other is empty", () => {
+    expect(c1Draws(["B1", "B2"])).toBe(3);
+  });
+
+  it("empties a slot when both bouts feeding it are empty", () => {
+    expect(c1Draws(["A1", "A2", "B1", "B2"])).toBe(4);
   });
 
   it("advances nobody when both fencers have withdrawn", () => {
@@ -845,6 +861,9 @@ describe("Brackets/Tournament — withdrawn fencers", () => {
     ]);
     expect(names("Ann")).toHaveLength(1);
     expect(names("Dan")).toHaveLength(1);
+    // Neither wins by walkover
+    expect(names("Ann")[0].closest(".rounded-md")!.className).not.toContain("bg-green-500");
+    expect(names("Dan")[0].closest(".rounded-md")!.className).not.toContain("bg-green-500");
   });
 
   it("does not advance a withdrawn fencer who has a bye", () => {

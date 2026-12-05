@@ -92,4 +92,11 @@ describe("withdrawnLast", () => {
 
     expect(withdrawnLast(players).map((p) => p.player.player_name)).toEqual(["A", "B", "W1", "W2"]);
   });
+
+  it("keeps empty slots with the fencers still in", () => {
+    const w = player("W", [], true);
+    const a = player("A", []);
+
+    expect(withdrawnLast([w, null, a])).toEqual([null, a, w]);
+  });
 });
