@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { Player as PlayerRow } from "./Player";
 import type { Player } from "@/types/Player";
+import { removeTournamentPlayer } from "@/actions/tournaments";
 
 vi.mock("@/actions/tournaments", () => ({
   removeTournamentPlayer: vi.fn(),
@@ -29,6 +30,8 @@ const messages = {
     withdrawn: "Withdrawn",
     markWithdrawn: "Mark as withdrawn",
     reinstate: "Reinstate",
+    removeFailed: "Could not remove {name}.",
+    sessionExpired: "Session expired, log in again.",
     remove: "Remove",
     add: "Add",
     winShort: "V",
@@ -118,5 +121,65 @@ describe("RoundRobin/Player — withdrawn fencers", () => {
     expect(row.contains(wesCell)).toBe(true);
     fireEvent.click(wesCell);
     expect(openModal).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("RoundRobin/Player — removing a fencer", () => {
+  const ann = fencer("Ann");
+  const bob: Player = {
+    ...fencer("Bob"),
+    matches: [
+      { id: 1, match: 1, player1: "Ann", player2: "Bob", player1_hits: 5, player2_hits: 3, winner: "Ann", tournament_id: 1, round_id: 5 },
+    ] as Player["matches"],
+  };
+  const remove = vi.mocked(removeTournamentPlayer);
+
+  beforeEach(() => {
+    role = "admin";
+    context.players = [ann, bob];
+    context.setPlayers.mockReset();
+    remove.mockReset();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(window, "alert").mockImplementation(() => {});
+  });
+
+  function clickRemove() {
+    renderRow(ann);
+    fireEvent.click(screen.getByRole("button", { name: "Remove Ann" }));
+  }
+
+  it("removes the fencer and their bouts from the page once the server deletes them", async () => {
+    remove.mockResolvedValue({ success: true, value: "ok" });
+    clickRemove();
+
+    await waitFor(() => expect(context.setPlayers).toHaveBeenCalledTimes(1));
+    expect(remove).toHaveBeenCalledWith(1, "Ann");
+    expect(window.alert).not.toHaveBeenCalled();
+    const update = context.setPlayers.mock.calls[0][0] as (p: (Player | null)[]) => (Player | null)[];
+    expect(update([ann, bob])).toEqual([{ player: bob.player, matches: [] }]);
+  });
+
+  it("keeps the fencer on the page and reports the error when the delete fails", async () => {
+    remove.mockResolvedValue({ success: false, error: "Error deleting player" });
+    clickRemove();
+
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith("Could not remove Ann."));
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(context.setPlayers).not.toHaveBeenCalled();
+  });
+
+  it("asks an admin whose session expired to log in again, and keeps the fencer", async () => {
+    remove.mockResolvedValue({ success: false, error: "Unauthorized" });
+    clickRemove();
+
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith("Session expired, log in again."));
+    expect(context.setPlayers).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the admin cancels", () => {
+    vi.mocked(window.confirm).mockReturnValue(false);
+    clickRemove();
+    expect(remove).not.toHaveBeenCalled();
+    expect(context.setPlayers).not.toHaveBeenCalled();
   });
 });

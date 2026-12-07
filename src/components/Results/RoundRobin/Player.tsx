@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { useUserContext } from "@/context/UserContext";
 import { WithdrawButton } from "@/components/WithdrawButton";
+import { UNAUTHORIZED } from "@/helpers/actionErrors";
 
 interface PlayerProps {
   player: Player;
@@ -48,11 +49,15 @@ export function Player({
         player.player.player_name,
       );
 
+      // Only update local state once the server has deleted the player;
+      // otherwise the page would disagree with the database
       if (!result.success) {
-        const userAgrees = window.confirm(
-          "Could not delete user from database, delete anyway?",
+        window.alert(
+          result.error === UNAUTHORIZED
+            ? t("sessionExpired")
+            : t("removeFailed", { name: player.player.player_name }),
         );
-        if (!userAgrees) return;
+        return;
       }
 
       context.setPlayers((prevPlayers) => {

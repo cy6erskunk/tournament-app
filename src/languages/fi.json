@@ -92,7 +92,9 @@
     "sortDescending": "laskeva järjestys",
     "withdrawn": "Keskeyttänyt",
     "markWithdrawn": "Merkitse keskeyttäneeksi",
-    "reinstate": "Palauta kilpailuun"
+    "reinstate": "Palauta kilpailuun",
+    "removeFailed": "Pelaajan {name} poistaminen epäonnistui. Yritä uudelleen.",
+    "sessionExpired": "Istunto on vanhentunut. Kirjaudu sisään uudelleen."
   },
   "Logout": {
     "logout": "Kirjaudu ulos",

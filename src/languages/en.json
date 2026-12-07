@@ -92,7 +92,9 @@
     "sortDescending": "sorted descending",
     "withdrawn": "Withdrawn",
     "markWithdrawn": "Mark as withdrawn",
-    "reinstate": "Reinstate"
+    "reinstate": "Reinstate",
+    "removeFailed": "Could not remove {name}. Please try again.",
+    "sessionExpired": "Your session has expired. Please log in again."
   },
   "Logout": {
     "logout": "Logout",

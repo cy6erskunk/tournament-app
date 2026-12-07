@@ -92,7 +92,9 @@
     "sortDescending": "fallande ordning",
     "withdrawn": "Utgått",
     "markWithdrawn": "Markera som utgått",
-    "reinstate": "Återinsätt"
+    "reinstate": "Återinsätt",
+    "removeFailed": "Det gick inte att ta bort {name}. Försök igen.",
+    "sessionExpired": "Din session har gått ut. Logga in igen."
   },
   "Logout": {
     "logout": "Logga ut",
