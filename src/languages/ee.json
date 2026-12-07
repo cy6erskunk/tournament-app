@@ -92,7 +92,9 @@
     "sortDescending": "kahanev järjestus",
     "withdrawn": "Katkestanud",
     "markWithdrawn": "Märgi katkestanuks",
-    "reinstate": "Taasta võistlusse"
+    "reinstate": "Taasta võistlusse",
+    "removeFailed": "{name} eemaldamine ebaõnnestus. Proovi uuesti.",
+    "sessionExpired": "Seanss on aegunud. Palun logi uuesti sisse."
   },
   "Logout": {
     "logout": "Logi välja",
