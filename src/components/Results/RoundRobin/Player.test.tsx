@@ -130,6 +130,8 @@ describe("RoundRobin/Player — removing a fencer", () => {
     ...fencer("Bob"),
     matches: [
       { id: 1, match: 1, player1: "Ann", player2: "Bob", player1_hits: 5, player2_hits: 3, winner: "Ann", tournament_id: 1, round_id: 5 },
+      { id: 2, match: 2, player1: "Cid", player2: "Ann", player1_hits: 5, player2_hits: 1, winner: "Cid", tournament_id: 1, round_id: 5 },
+      { id: 3, match: 3, player1: "Bob", player2: "Cid", player1_hits: 2, player2_hits: 5, winner: "Cid", tournament_id: 1, round_id: 5 },
     ] as Player["matches"],
   };
   const remove = vi.mocked(removeTournamentPlayer);
@@ -153,10 +155,12 @@ describe("RoundRobin/Player — removing a fencer", () => {
     clickRemove();
 
     await waitFor(() => expect(context.setPlayers).toHaveBeenCalledTimes(1));
+    expect(window.confirm).toHaveBeenCalledWith("Remove Ann?");
     expect(remove).toHaveBeenCalledWith(1, "Ann");
     expect(window.alert).not.toHaveBeenCalled();
     const update = context.setPlayers.mock.calls[0][0] as (p: (Player | null)[]) => (Player | null)[];
-    expect(update([ann, bob])).toEqual([{ player: bob.player, matches: [] }]);
+    // Bouts with Ann on either side go; Bob vs. Cid stays
+    expect(update([ann, null, bob])).toEqual([{ player: bob.player, matches: [bob.matches[2]] }]);
   });
 
   it("keeps the fencer on the page and reports the error when the delete fails", async () => {
