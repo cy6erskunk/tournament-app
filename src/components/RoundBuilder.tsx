@@ -4,7 +4,7 @@ import { useTranslations, type Messages } from "next-intl";
 import type { RoundConfig } from "@/database/addTournament";
 import Button from "./Button";
 
-type PresetKey = Extract<keyof Messages["Round"], `preset${string}`>;
+type PresetKey = Extract<keyof Messages["Round"], `preset${Capitalize<string>}`>;
 
 const PRESETS: { key: PresetKey; rounds: RoundConfig[] }[] = [
   { key: "presetPools", rounds: [{ type: "pools" }] },
