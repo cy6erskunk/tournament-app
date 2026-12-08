@@ -71,11 +71,11 @@ npm run db:codegen             # Regenerate TypeScript types from schema
 ### Key Directory Structure
 
 - `/src/app/[locale]/`: Internationalized pages (en, fi, se, ee)
-- `/src/app/[locale]/admin/`: Admin panel pages (users, devices, qr-audit)
+- `/src/app/[locale]/admin/`: Admin panel pages (users, players, devices, qr-audit)
 - `/src/app/api/`: REST API endpoints for players, tournaments, matches, QR match integration
-- `/src/app/api/admin/`: Admin API endpoints for user and device management
+- `/src/app/api/admin/`: Admin API endpoints for users, players, devices and the QR audit log
 - `/src/components/`: React components organized by feature (Leaderboards, Results, Tournaments)
-- `/src/components/Admin/`: Admin-specific components (UserManagement, DeviceManagement, Modals)
+- `/src/components/Admin/`: Admin-specific components (UserManagement, PlayerManagement, DeviceManagement, QRAuditLog, Modals)
 - `/src/database/`: Database operation layer with individual service files. Plain server code marked `import "server-only"` (except `database.ts`, `migrator.ts` and `migrate-down.ts`, which run under plain Node for migrations): no `"use server"`, and no auth checks (callers must check)
 - `/src/actions/`: the **only** Server Actions (`"use server"`) in the app, for client components. Every action is a public HTTP endpoint, so each one must validate its arguments (zod) and check access first via `src/helpers/authorization.ts` (`requireSession`, `requireAdmin`, `requireTournamentAccess`). Client components import actions from here; from `/src/database/` they may only `import type`
 - `/src/context/`: React Context for global state (TournamentContext, UserContext)
@@ -249,7 +249,7 @@ The QR match submission endpoint supports cross-origin requests with environment
 
 ### Overview
 
-The admin panel provides centralized management for users, devices, and audit logs. Access is restricted to users with the `admin` role.
+The admin panel provides centralized management for users, players, devices, and the QR submission audit log. Access is restricted to users with the `admin` role.
 
 ### Admin Sections
 
@@ -262,6 +262,13 @@ The admin panel provides centralized management for users, devices, and audit lo
 - **Components**: UserManagement, CreateUserModal, EditUserModal, DeleteUserModal
 - **API Endpoints**: `/api/admin/users` (GET, POST), `/api/admin/users/[username]` (GET, PATCH, DELETE)
 - **Database Functions**: `getAllUsers()`, `getUser()`, `createUser()`, `updateUserRole()`, `updateUserPassword()`, `deleteUser()`
+
+#### Player Management (`/admin/players`)
+
+- **Player list**: all players in the `players` table
+- **Create and rename**: add a player, or rename one (`renamePlayer`; bouts and tournament entries follow via `ON UPDATE CASCADE`)
+- **Components**: PlayerManagement, CreatePlayerModal, EditPlayerModal
+- **API Endpoints**: `/api/admin/players` (GET, POST), `/api/admin/players/[name]` (PATCH)
 
 #### Device Management (`/admin/devices`)
 
@@ -278,8 +285,11 @@ The admin panel provides centralized management for users, devices, and audit lo
 
 #### QR Audit (`/admin/qr-audit`)
 
-- **Status**: Placeholder for future implementation
-- **Planned Features**: View QR code submission history, filter by tournament/date/submitter, identify suspicious submissions
+- **Submission history**: matches submitted through the QR flow, newest first, with tournament, round, bout, players, score, winner, submitter and time
+- **Filters**: by tournament and by submitter (client-side)
+- **Components**: QRAuditLog
+- **API Endpoint**: `/api/admin/qr-audit` (GET)
+- **Database Function**: `getQRAuditLogs()` (matches with `submitted_by_token` set, joined with `submitter_devices`)
 
 ### Admin Architecture
 
