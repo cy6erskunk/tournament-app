@@ -27,6 +27,9 @@ import { UserIcon } from "@heroicons/react/24/outline";
 export type Match = Omit<MatchRow, "id" | "player1" | "player2"> & {
   player1: Player | null;
   player2: Player | null;
+  // Unplayed bout where one side is empty and stays empty: the other fencer
+  // (if any) advances on a bye. False while a slot still waits for a fencer.
+  bye?: boolean;
 };
 
 export type Round = { id: number; matches: Match[] };
@@ -115,6 +118,7 @@ export default function Tournament() {
           winner: "",  // Empty string for unplayed matches
           submitted_by_token: null,
           submitted_at: null,
+          bye: !pair[0].futurePlayer || !pair[1].futurePlayer,
         };
 
         matches.set(matchId, match);

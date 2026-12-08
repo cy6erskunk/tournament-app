@@ -47,7 +47,10 @@ export default function Match({ competitors, match, round }: MatchProps) {
         ? "player1"
         : "player2";
 
-    const isWinner = match.winner === competitor.player.player_name;
+    // An empty slot has no name: it never wins, even though an unplayed
+    // bout's winner is "" too
+    const isWinner =
+      Boolean(original) && match.winner === competitor.player.player_name;
     const isLoser =
       match.winner && match.winner !== competitor.player.player_name;
     const opponent = competitors.find((c) => c && c !== original) ?? null;
@@ -57,11 +60,10 @@ export default function Match({ competitors, match, round }: MatchProps) {
       Boolean(original) &&
       !competitor.player.withdrawn &&
       Boolean(opponent?.player.withdrawn);
+    // In any round: a later-round bye comes from a withdrawal or an empty
+    // bout before it, and the fencer advances just the same
     const isWinnerByBye =
-      !competitor.player.withdrawn &&
-      round.id === 1 &&
-      (match.player1 === null || match.player2 === null) &&
-      competitor.player.player_name;
+      Boolean(original) && !competitor.player.withdrawn && Boolean(match.bye);
 
     return (
       <div
