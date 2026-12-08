@@ -201,24 +201,44 @@ describe("LeaderboardBuilder - shared ranking across pools", () => {
     expect(sorted[2].player.player_name).toBe("Other");
   });
 
-  it("should rank players with fewer than 2 matches last regardless of pool", () => {
-    const match1 = makeMatch("Active1", "Active2", 5, 2, 1, 1, 1);
-    const match2 = makeMatch("Active1", "Active3", 5, 3, 1, 1, 2);
-    const match3 = makeMatch("Active2", "Active3", 3, 5, 1, 1, 3);
+  it("ranks fencers with fewer than 2 bouts by the same rules as everyone else", () => {
+    const m1 = makeMatch("Solo", "X", 5, 1, 1, 1, 1); // Solo 1/1
+    const m2 = makeMatch("Pair", "X", 5, 4, 1, 1, 2); // Pair 1/2
+    const m3 = makeMatch("Pair", "Y", 4, 5, 1, 1, 3);
+    const m4 = makeMatch("Loser", "X", 0, 5, 1, 1, 4); // Loser 0/1, index -5
 
-    const active1 = makePlayer("Active1", [match1, match2], 1); // 2 wins in Pool A
-    const active2 = makePlayer("Active2", [match1, match3], 1); // 0 wins in Pool A
-    const active3 = makePlayer("Active3", [match2, match3], 2); // 1 win in Pool B
-    const newbie = makePlayer("Newbie", [], 2); // 0 matches in Pool B
+    const solo = makePlayer("Solo", [m1]);
+    const pair = makePlayer("Pair", [m2, m3]);
+    const loser = makePlayer("Loser", [m4]);
+    const newbie = makePlayer("Newbie", []); // no bouts: 0%, index 0
 
-    const sorted = new LeaderboardBuilder()
-      .players([newbie, active2, active3, active1])
-      .column("percentage")
-      .sort();
+    const names = (direction: "ASC" | "DESC") =>
+      new LeaderboardBuilder()
+        .players([newbie, loser, pair, solo])
+        .column("percentage")
+        .direction(direction)
+        .sort()
+        .map((p) => p.player.player_name);
 
-    // Newbie should be last (fewer than 2 matches)
-    expect(sorted[3].player.player_name).toBe("Newbie");
+    expect(names("ASC")).toEqual(["Solo", "Pair", "Newbie", "Loser"]);
+    // Reversed, they don't jump to the top: the whole order flips
+    expect(names("DESC")).toEqual(["Loser", "Newbie", "Pair", "Solo"]);
   });
+
+  it.each(["percentage", "wins", "index", "given", "taken"] as const)(
+    "keeps fencers level on %s in name order, whichever way it's sorted",
+    (col) => {
+      const players = ["Cid", "Ann", "Bea"].map((name) => makePlayer(name, []));
+      for (const direction of ["ASC", "DESC"] as const) {
+        const sorted = new LeaderboardBuilder()
+          .players(players)
+          .column(col)
+          .direction(direction)
+          .sort();
+        expect(sorted.map((p) => p.player.player_name)).toEqual(["Ann", "Bea", "Cid"]);
+      }
+    },
+  );
 
   it("should sort by hit index across pools", () => {
     const match1 = makeMatch("High", "Low", 5, 0, 1, 1, 1); // High +5, Low -5
