@@ -14,7 +14,8 @@ export async function getPools(
       .selectFrom("pools")
       .selectAll()
       .where("tournament_id", "=", tournamentId)
-      .orderBy("name", "asc")
+      // Creation order: by name, "Pool 10" would sort before "Pool 2"
+      .orderBy("id", "asc")
       .execute();
 
     return { success: true, value: pools };
