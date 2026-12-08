@@ -5,6 +5,7 @@ import { getTournamentPlayers } from "@/database/getTournamentPlayers";
 import { addPlayers } from "@/database/newPlayer";
 import { getSession } from "@/helpers/getsession";
 import type { Player } from "@/types/Player";
+import { ALREADY_SEEDED } from "@/helpers/actionErrors";
 
 vi.mock("@/database/getRounds", () => ({ getRounds: vi.fn() }));
 vi.mock("@/database/getTournamentPlayers", () => ({
@@ -135,5 +136,94 @@ describe("GET /api/tournament/[tournamentId]/seed/[currentId]", () => {
 
     expect(response.status).toBe(403);
     expect(getRounds).not.toHaveBeenCalled();
+  });
+
+  const eliminationOnly = () =>
+    vi.mocked(getRounds).mockResolvedValue({
+      success: true,
+      value: [{ id: 2, tournament_id: TARGET, round_order: 1, type: "elimination" }],
+    });
+
+  it("returns 409 without adding players when the target is already seeded", async () => {
+    eliminationOnly();
+    const seeded = player("Z");
+    seeded.player.bracket_seed = 1;
+    vi.mocked(getTournamentPlayers).mockImplementation((id) =>
+      Promise.resolve({
+        success: true,
+        value: id === TARGET ? [seeded] : [player("A"), player("B")],
+      }),
+    );
+
+    const response = await GET(request(), params());
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe(ALREADY_SEEDED);
+    expect(addPlayers).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 when the target's players cannot be fetched", async () => {
+    eliminationOnly();
+    vi.mocked(getTournamentPlayers).mockImplementation((id) =>
+      Promise.resolve(
+        id === TARGET
+          ? { success: false, error: "db down" }
+          : { success: true, value: [player("A"), player("B")] },
+      ),
+    );
+
+    const response = await GET(request(), params());
+
+    expect(response.status).toBe(500);
+    expect(addPlayers).not.toHaveBeenCalled();
+  });
+
+  it("ranks like seeding from pools: win %, then hit index", async () => {
+    eliminationOnly();
+    const bout = (p1: string, p2: string, hits1: number, hits2: number) => ({
+      id: Math.random(),
+      match: 1,
+      player1: p1,
+      player2: p2,
+      player1_hits: hits1,
+      player2_hits: hits2,
+      tournament_id: SOURCE,
+      round_id: null,
+      winner: hits1 > hits2 ? p1 : p2,
+      submitted_by_token: null,
+      submitted_at: null,
+    });
+    const withBouts = (name: string, matches: Player["matches"]) => ({ ...player(name), matches });
+    vi.mocked(getTournamentPlayers).mockImplementation((id) =>
+      Promise.resolve({
+        success: true,
+        value:
+          id === TARGET
+            ? []
+            : [
+                // 1 win of 2, index 0
+                withBouts("Low", [bout("Low", "X", 5, 4), bout("Low", "Y", 4, 5)]),
+                // 0 wins
+                withBouts("Last", [bout("Last", "X", 0, 5)]),
+                // 1 win of 2, index +4
+                withBouts("High", [bout("High", "X", 5, 0), bout("High", "Y", 4, 5)]),
+              ],
+      }),
+    );
+
+    const response = await GET(request(), params());
+
+    expect(response.status).toBe(200);
+    const added = vi.mocked(addPlayers).mock.calls[0][0];
+    // seeds: [[1, bye], [3, 2]]
+    expect(added.map((p) => [p.player.player_name, p.player.bracket_match, p.player.bracket_seed])).toEqual([
+      ["High", 1, 1],
+      ["Last", 2, 3],
+      ["Low", 2, 2],
+    ]);
+    // The bye stays in the response as an empty slot
+    const body = (await response.json()) as (Player | null)[];
+    expect(body.map((p) => p?.player.player_name ?? null)).toEqual(["High", null, "Last", "Low"]);
+    expect(added.every((p) => p.matches.length === 0 && p.player.tournament_id === TARGET)).toBe(true);
   });
 });

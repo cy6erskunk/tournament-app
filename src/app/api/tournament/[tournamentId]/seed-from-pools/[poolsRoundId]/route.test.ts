@@ -6,6 +6,7 @@ import { updatePlayersBracketSeeding } from "@/database/newPlayer";
 import { getSession } from "@/helpers/getsession";
 import type { Player } from "@/types/Player";
 import type { MatchRow } from "@/types/MatchTypes";
+import { ALREADY_SEEDED } from "@/helpers/actionErrors";
 
 vi.mock("@/database/getRounds", () => ({ getRounds: vi.fn() }));
 vi.mock("@/database/getTournamentPlayers", () => ({
@@ -70,7 +71,8 @@ const request = () =>
   });
 
 function seededArg() {
-  const arg = vi.mocked(updatePlayersBracketSeeding).mock.calls[0][0];
+  const [tid, arg] = vi.mocked(updatePlayersBracketSeeding).mock.calls[0];
+  expect(tid).toBe(TID);
   return arg.map((p) => [
     p.player.player_name,
     p.player.bracket_match,
@@ -86,7 +88,7 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
       value: { name: "admin", role: "admin" },
     });
     vi.mocked(getRounds).mockResolvedValue({ success: true, value: rounds });
-    vi.mocked(updatePlayersBracketSeeding).mockImplementation((players) =>
+    vi.mocked(updatePlayersBracketSeeding).mockImplementation((_tid, players) =>
       Promise.resolve({ success: true, value: players.length }),
     );
   });
@@ -356,5 +358,55 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
     const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
 
     expect(response.status).toBe(400);
+  });
+
+  const twoFencers = () => [
+    player("A", [bout("A", true, POOLS_ROUND), bout("A", true, POOLS_ROUND)]),
+    player("B", [bout("B", false, POOLS_ROUND), bout("B", false, POOLS_ROUND)]),
+  ];
+
+  it("returns 409 without writing when the tournament is already seeded", async () => {
+    const [a, b] = twoFencers();
+    a.player.bracket_match = 1;
+    a.player.bracket_seed = 1;
+    vi.mocked(getTournamentPlayers).mockResolvedValue({ success: true, value: [a, b] });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe(ALREADY_SEEDED);
+    expect(updatePlayersBracketSeeding).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 when another request seeded the tournament first", async () => {
+    vi.mocked(getTournamentPlayers).mockResolvedValue({ success: true, value: twoFencers() });
+    vi.mocked(updatePlayersBracketSeeding).mockResolvedValue({
+      success: false,
+      error: ALREADY_SEEDED,
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe(ALREADY_SEEDED);
+  });
+
+  it("returns the eliminated fencers with no bracket fields", async () => {
+    // A stale bracket_match with no seed doesn't count as seeded, and is cleared
+    const stale = player("NoShow", []);
+    stale.player.bracket_match = 3;
+    vi.mocked(getTournamentPlayers).mockResolvedValue({
+      success: true,
+      value: [...twoFencers(), stale],
+    });
+
+    const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as Player[];
+    expect(body.find((p) => p.player.player_name === "NoShow")!.player).toMatchObject({
+      bracket_match: null,
+      bracket_seed: null,
+    });
   });
 });

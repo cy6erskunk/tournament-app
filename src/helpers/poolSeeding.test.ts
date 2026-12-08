@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { hitsGiven, rankForPoolSeeding } from "./poolSeeding";
+import { hitsGiven } from "./bracketSeeding";
+import { rankForPoolSeeding } from "./poolSeeding";
 import type { Player } from "@/types/Player";
 import type { MatchRow } from "@/types/MatchTypes";
 

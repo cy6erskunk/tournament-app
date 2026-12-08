@@ -2,7 +2,8 @@ import { getTournamentPlayers } from "@/database/getTournamentPlayers";
 import { addPlayers } from "@/database/newPlayer";
 import { getRounds } from "@/database/getRounds";
 import { getSession } from "@/helpers/getsession";
-import winPercentage from "@/helpers/winPercentage";
+import { assignSeeds, rankForSeeding } from "@/helpers/bracketSeeding";
+import { ALREADY_SEEDED } from "@/helpers/actionErrors";
 import { Player } from "@/types/Player";
 
 type Params = {
@@ -11,46 +12,6 @@ type Params = {
     currentId: string;
   }>;
 };
-
-function seeding(players: Player[]) {
-  const participantsCount = players.length;
-  const rounds = Math.ceil(Math.log(participantsCount) / Math.log(2));
-  const bracketSize = Math.pow(2, rounds);
-  const requiredByes = bracketSize - participantsCount;
-
-  // console.log(`Number of participants: ${participantsCount}`);
-  // console.log(`Number of rounds: ${rounds}`);
-  // console.log(`Bracket size: ${bracketSize}`);
-  // console.log(`Required number of byes: ${requiredByes}`);
-
-  if (participantsCount < 2) {
-    return [];
-  }
-
-  let matches = [[1, 2]];
-
-  for (let round = 1; round < rounds; round++) {
-    const roundMatches: number[][] = [];
-    const sum = Math.pow(2, round + 1) + 1;
-
-    for (let i = 0; i < matches.length; i++) {
-      let home = changeIntoBye(matches[i][0], participantsCount);
-      let away = changeIntoBye(sum - matches[i][0], participantsCount);
-      roundMatches.push([home, away]);
-
-      home = changeIntoBye(sum - matches[i][1], participantsCount);
-      away = changeIntoBye(matches[i][1], participantsCount);
-      roundMatches.push([home, away]);
-    }
-    matches = roundMatches;
-  }
-
-  return matches;
-}
-
-function changeIntoBye(seed: number, playerCount: number) {
-  return seed <= playerCount ? seed : -1;
-}
 
 export async function GET(request: Request, { params }: Params) {
   const { tournamentId, currentId } = await params;
@@ -109,6 +70,16 @@ export async function GET(request: Request, { params }: Params) {
     });
   }
 
+  // Seeding again would add a second draw to a bracket that may already be
+  // under way
+  const targetPlayers = await getTournamentPlayers(target);
+  if (!targetPlayers.success) {
+    return new Response(targetPlayers.error, { status: 500 });
+  }
+  if (targetPlayers.value.some((p) => p.player.bracket_seed !== null)) {
+    return new Response(ALREADY_SEEDED, { status: 409 });
+  }
+
   const status = await getTournamentPlayers(tid);
 
   if (!status.success) {
@@ -117,45 +88,18 @@ export async function GET(request: Request, { params }: Params) {
     });
   }
 
-  status.value = status.value.sort((a, b) => {
-    const aWinRate = winPercentage(a);
-    const bWinRate = winPercentage(b);
+  // Same order as seeding from a pools round: win %, then hit index, then
+  // hits scored, remaining ties at random
+  const res = assignSeeds(rankForSeeding(status.value));
+  for (const player of res) {
+    if (!player) continue;
+    // Move the fencer into the target tournament, without the source's bouts
+    player.player.tournament_id = target;
+    player.matches = [];
+  }
 
-    if (aWinRate < bWinRate) {
-      return 1;
-    } else if (aWinRate > bWinRate) {
-      return -1;
-    } else {
-      return 0;
-    }
-  });
-
-  const res = seeding(status.value)
-    .map((seeds, i) => {
-      const p1 = status.value[seeds[0] - 1] ?? null;
-      const p2 = status.value[seeds[1] - 1] ?? null;
-
-      if (p1) {
-        // Remove old matches and set new tournament id
-        p1.player.tournament_id = target;
-        p1.player.bracket_match = i + 1;
-        p1.player.bracket_seed = seeds[0];
-        p1.matches = [];
-      }
-      //
-      if (p2) {
-        //   // Remove old matches and set new tournament id
-        p2.player.tournament_id = target;
-        p2.player.bracket_match = i + 1;
-        p2.player.bracket_seed = seeds[1];
-        p2.matches = [];
-      }
-
-      return [p1, p2];
-    })
-    .flat();
-
-  const added = await addPlayers(res);
+  // Byes stay in the response as nulls: the bracket reads them as empty slots
+  const added = await addPlayers(res.filter((p): p is Player => p !== null));
 
   if (!added.success) {
     return new Response(added.error, {

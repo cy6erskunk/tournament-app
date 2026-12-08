@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { updatePlayersBracketSeeding } from "./newPlayer";
 import { db } from "./database";
 import type { Player } from "@/types/Player";
+import { ALREADY_SEEDED } from "@/helpers/actionErrors";
 
 vi.mock("./database", () => ({
   db: {
@@ -26,19 +27,48 @@ function makePlayer(name: string, bracketMatch: number, bracketSeed: number): Pl
   };
 }
 
-function makeTrxMock() {
-  const executeMock = vi.fn().mockResolvedValue(undefined);
-  const whereMock2 = vi.fn().mockReturnValue({ execute: executeMock });
-  const whereMock1 = vi.fn().mockReturnValue({ where: whereMock2 });
-  const setMock = vi.fn().mockReturnValue({ where: whereMock1 });
-  const updateTableMock = vi.fn().mockReturnValue({ set: setMock });
-  return {
-    updateTable: updateTableMock,
-    set: setMock,
-    where1: whereMock1,
-    where2: whereMock2,
-    execute: executeMock,
+// Records the transaction's queries: each `updateTable` chain as
+// { set, where: [...] }, and the locking select's filters
+function makeTrx(currentSeeds: (number | null)[] = []) {
+  const updates: { set: unknown; where: unknown[][] }[] = [];
+  const select = { where: [] as unknown[][], forUpdate: false };
+  const selectChain = {
+    select: vi.fn(() => selectChain),
+    where: vi.fn((...args: unknown[]) => {
+      select.where.push(args);
+      return selectChain;
+    }),
+    forUpdate: vi.fn(() => {
+      select.forUpdate = true;
+      return selectChain;
+    }),
+    execute: vi.fn(() =>
+      Promise.resolve(currentSeeds.map((bracket_seed) => ({ bracket_seed }))),
+    ),
   };
+  const trx = {
+    selectFrom: vi.fn(() => selectChain),
+    updateTable: vi.fn((_table: string) => {
+      const update = { set: undefined as unknown, where: [] as unknown[][] };
+      updates.push(update);
+      const chain = {
+        set: vi.fn((values: unknown) => {
+          update.set = values;
+          return chain;
+        }),
+        where: vi.fn((...args: unknown[]) => {
+          update.where.push(args);
+          return chain;
+        }),
+        execute: vi.fn(() => Promise.resolve(undefined)),
+      };
+      return chain;
+    }),
+  };
+  vi.mocked(db.transaction).mockReturnValue({
+    execute: vi.fn((cb: (t: typeof trx) => Promise<void>) => cb(trx)),
+  } as never);
+  return { trx, updates, select };
 }
 
 describe("updatePlayersBracketSeeding", () => {
@@ -46,69 +76,80 @@ describe("updatePlayersBracketSeeding", () => {
     vi.clearAllMocks();
   });
 
-  it("updates bracket_match and bracket_seed for each player", async () => {
-    const trx = makeTrxMock();
-    (db.transaction as any).mockReturnValue({
-      execute: vi.fn().mockImplementation((cb: (t: typeof trx) => Promise<void>) => cb(trx)),
-    });
+  it("locks the tournament's rows, clears every bracket field, then writes the seeds", async () => {
+    const { trx, updates, select } = makeTrx([null, null, null]);
 
     const players = [makePlayer("Alice", 1, 1), makePlayer("Bob", 1, 2)];
-    const result = await updatePlayersBracketSeeding(players);
+    const result = await updatePlayersBracketSeeding(1, players);
 
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.value).toBe(2);
-    expect(trx.updateTable).toHaveBeenCalledTimes(2);
-    expect(trx.updateTable).toHaveBeenNthCalledWith(1, "tournament_players");
-    expect(trx.updateTable).toHaveBeenNthCalledWith(2, "tournament_players");
-    expect(trx.set.mock.calls).toEqual([
-      [{ bracket_match: 1, bracket_seed: 1 }],
-      [{ bracket_match: 1, bracket_seed: 2 }],
+    expect(result).toEqual({ success: true, value: 2 });
+    expect(trx.selectFrom).toHaveBeenCalledWith("tournament_players");
+    expect(select).toEqual({ where: [["tournament_id", "=", 1]], forUpdate: true });
+    expect(trx.updateTable).toHaveBeenCalledTimes(3);
+    expect(trx.updateTable.mock.calls.every(([table]) => table === "tournament_players")).toBe(true);
+    expect(updates).toEqual([
+      { set: { bracket_match: null, bracket_seed: null }, where: [["tournament_id", "=", 1]] },
+      {
+        set: { bracket_match: 1, bracket_seed: 1 },
+        where: [["player_name", "=", "Alice"], ["tournament_id", "=", 1]],
+      },
+      {
+        set: { bracket_match: 1, bracket_seed: 2 },
+        where: [["player_name", "=", "Bob"], ["tournament_id", "=", 1]],
+      },
     ]);
-    expect(trx.where1.mock.calls).toEqual([
-      ["player_name", "=", "Alice"],
-      ["player_name", "=", "Bob"],
+  });
+
+  it("uses the given tournament id, not the players' own", async () => {
+    const { updates, select } = makeTrx();
+
+    await updatePlayersBracketSeeding(9, [makePlayer("Alice", 1, 1)]);
+
+    expect(select.where).toEqual([["tournament_id", "=", 9]]);
+    expect(updates.map((u) => u.where.at(-1))).toEqual([
+      ["tournament_id", "=", 9],
+      ["tournament_id", "=", 9],
     ]);
-    expect(trx.where2.mock.calls).toEqual([
-      ["tournament_id", "=", 1],
-      ["tournament_id", "=", 1],
-    ]);
-    expect(trx.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses without writing when a player is already seeded", async () => {
+    const { trx } = makeTrx([null, 3]);
+
+    const result = await updatePlayersBracketSeeding(1, [makePlayer("Alice", 1, 1)]);
+
+    expect(result).toEqual({ success: false, error: ALREADY_SEEDED });
+    expect(trx.updateTable).not.toHaveBeenCalled();
   });
 
   it("returns success with 0 when player list is empty", async () => {
-    const result = await updatePlayersBracketSeeding([]);
+    const result = await updatePlayersBracketSeeding(1, []);
     expect(result.success).toBe(true);
     if (result.success) expect(result.value).toBe(0);
     expect(db.transaction).not.toHaveBeenCalled();
   });
 
   it("skips players with null bracket_match", async () => {
-    const trx = makeTrxMock();
-    (db.transaction as any).mockReturnValue({
-      execute: vi.fn().mockImplementation((cb: (t: typeof trx) => Promise<void>) => cb(trx)),
-    });
+    const { updates } = makeTrx();
 
     const players = [
       makePlayer("Alice", 1, 1),
       { ...makePlayer("Bob", 1, 2), player: { ...makePlayer("Bob", 1, 2).player, bracket_match: null } },
     ];
-    const result = await updatePlayersBracketSeeding(players);
+    const result = await updatePlayersBracketSeeding(1, players);
 
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.value).toBe(1);
-    expect(trx.updateTable).toHaveBeenCalledTimes(1);
-    expect(trx.where1).toHaveBeenCalledWith("player_name", "=", "Alice");
+    expect(result).toEqual({ success: true, value: 1 });
+    expect(updates).toHaveLength(2);
+    expect(updates[1].where[0]).toEqual(["player_name", "=", "Alice"]);
   });
 
   it("returns failure when the transaction throws", async () => {
-    (db.transaction as any).mockReturnValue({
+    vi.mocked(db.transaction).mockReturnValue({
       execute: vi.fn().mockRejectedValue(new Error("DB error")),
-    });
+    } as never);
 
     const players = [makePlayer("Alice", 1, 1)];
-    const result = await updatePlayersBracketSeeding(players);
+    const result = await updatePlayersBracketSeeding(1, players);
 
-    expect(result.success).toBe(false);
-    if (!result.success) expect(result.error).toBeTruthy();
+    expect(result).toEqual({ success: false, error: "Error updating player bracket seeding" });
   });
 });
