@@ -221,6 +221,26 @@ describe('POST /api/matches', () => {
         expect(response.status).toBe(500);
         expect(addMatch).not.toHaveBeenCalled();
     });
+
+    it('returns 409 with a readable body on a unique violation', async () => {
+        vi.mocked(addMatch).mockResolvedValueOnce({
+            success: false,
+            error: { value: "Unique key constraint violated", code: 23505 },
+        });
+        const response = await adminPost();
+        expect(response.status).toBe(409);
+        expect(await response.text()).toBe("Error adding match: Unique key constraint violated");
+    });
+
+    it('returns 400 with a readable body on other insert errors', async () => {
+        vi.mocked(addMatch).mockResolvedValueOnce({
+            success: false,
+            error: { value: "Could not insert match" },
+        });
+        const response = await adminPost();
+        expect(response.status).toBe(400);
+        expect(await response.text()).toBe("Error adding match: Could not insert match");
+    });
 });
 
 describe('PUT /api/matches', () => {
@@ -291,5 +311,38 @@ describe('PUT /api/matches', () => {
             winner: "TEST"
         }));
     });
-});
 
+    const adminPut = () => {
+        vi.mocked(getSession).mockResolvedValue({
+            success: true,
+            value: { name: 'admin', role: 'admin' }
+        } as any);
+        return PUT(new Request('http://localhost/api/matches', {
+            method: 'PUT',
+            body: JSON.stringify({
+                match: 1, player1: "TEST", player1_hits: 5, player2: "TEST2",
+                player2_hits: 3, winner: "TEST", tournament_id: 2, round: 1
+            }),
+        }));
+    };
+
+    it('returns 409 with a readable body on a unique violation', async () => {
+        vi.mocked(updateMatch).mockResolvedValueOnce({
+            success: false,
+            error: { value: "Unique key constraint violated", code: 23505 },
+        });
+        const response = await adminPut();
+        expect(response.status).toBe(409);
+        expect(await response.text()).toBe("Error updating match: Unique key constraint violated");
+    });
+
+    it('returns 400 with a readable body on other update errors', async () => {
+        vi.mocked(updateMatch).mockResolvedValueOnce({
+            success: false,
+            error: { value: "Could not insert match" },
+        });
+        const response = await adminPut();
+        expect(response.status).toBe(400);
+        expect(await response.text()).toBe("Error updating match: Could not insert match");
+    });
+});
