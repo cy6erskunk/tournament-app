@@ -357,18 +357,23 @@ To switch languages, update the language in the URL (e.g., `/en` or `/fi`). To u
 
 ### TypeScript Types for Translations
 
-**Important:** The Finnish locale (`fi.json`) is used as the source of truth for TypeScript type definitions. This is configured in `global.d.ts`:
+**Important:** The Finnish locale (`fi.json`) is used as the source of truth for TypeScript type definitions. This is configured in `global.d.ts` by augmenting next-intl's `AppConfig` (next-intl v4 ignores the older global `IntlMessages` interface):
 
 ```typescript
-type Messages = typeof import("@/languages/fi.json");
-declare interface IntlMessages extends Messages {}
+import type messages from "@/languages/fi.json";
+
+declare module "next-intl" {
+  interface AppConfig {
+    Messages: typeof messages;
+  }
+}
 ```
 
 This means:
 
 - All translation keys must exist in `src/languages/fi.json` for TypeScript to recognize them
 - If you add a new translation key to any language file (en.json, se.json, ee.json), you must also add it to `fi.json` or you'll get TypeScript errors
-- TypeScript will provide autocomplete and type checking for `useTranslations()` based on the Finnish translation file structure
+- TypeScript will provide autocomplete and type checking for `useTranslations()` and `getTranslations()` based on the Finnish translation file structure; `npm run typecheck` (run in CI) fails on unknown keys
 
 **Example:** If you add a key like `"newkey": "New value"` to `en.json`, you must also add the corresponding Finnish translation to `fi.json`, or TypeScript will not recognize it as a valid translation key.
 
