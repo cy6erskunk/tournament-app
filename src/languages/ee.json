@@ -93,7 +93,7 @@
     "withdrawn": "Katkestanud",
     "markWithdrawn": "Märgi katkestanuks",
     "reinstate": "Taasta võistlusse",
-    "removeFailed": "{name} eemaldamine ebaõnnestus. Proovi uuesti.",
+    "removeFailed": "Mängija {name} eemaldamine ebaõnnestus. Proovi uuesti.",
     "sessionExpired": "Seanss on aegunud. Palun logi uuesti sisse."
   },
   "Logout": {
@@ -182,7 +182,7 @@
   "Brackets": {
     "selectseed": "Valige turniirilt mängu järjekord",
     "noRRtournamentsfound": "Turniire ei leitud",
-    "seedFromPools": "Seedi brakett poolivoorust"
+    "seedFromPools": "Paiguta eliminatsioonivoor grupivooru põhjal"
   },
   "BulkEntry": {
     "title": "DT Tulemuste Sisestus",

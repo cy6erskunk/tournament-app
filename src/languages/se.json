@@ -182,7 +182,7 @@
   "Brackets": {
     "selectseed": "Välj matchordning från turneringen",
     "noRRtournamentsfound": "Inga turneringar hittades",
-    "seedFromPools": "Placera bracket från poolrunda"
+    "seedFromPools": "Placera elimineringsrundan utifrån poolrundan"
   },
   "BulkEntry": {
     "title": "DT Resultatinmatning",
