@@ -108,10 +108,11 @@ Core tables: `users`, `tournaments`, `players`, `tournament_players`, `matches`,
 - Middleware handles language switching and routing
 - Finnish as default locale, comprehensive translation coverage
 - **IMPORTANT**: Finnish locale (`fi.json`) is the source of truth for TypeScript types
-  - TypeScript types for `useTranslations()` are generated from `/src/languages/fi.json` via `global.d.ts`
+  - TypeScript types for `useTranslations()` / `getTranslations()` come from `/src/languages/fi.json` via the next-intl v4 `AppConfig` augmentation in `global.d.ts` (the v3 global `IntlMessages` interface is ignored by v4)
   - When adding new translation keys to any language file, ALWAYS add them to `fi.json` first
   - Missing keys in `fi.json` will cause TypeScript errors even if they exist in other language files
-  - Example: `t("somekey")` requires `"somekey"` to exist in `fi.json` for TypeScript to accept it
+  - Example: `t("somekey")` requires `"somekey"` to exist in `fi.json` for TypeScript to accept it (`npm run typecheck`)
+  - Keys computed at runtime must be typed as literal unions of real keys (e.g. `PresetKey` in `RoundBuilder.tsx`, derived from `Messages["Round"]`), not `string` and not cast
 
 ### Database Operations
 

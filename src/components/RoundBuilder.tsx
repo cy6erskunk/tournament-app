@@ -1,10 +1,12 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useTranslations, type Messages } from "next-intl";
 import type { RoundConfig } from "@/database/addTournament";
 import Button from "./Button";
 
-const PRESETS: { key: string; rounds: RoundConfig[] }[] = [
+type PresetKey = Extract<keyof Messages["Round"], `preset${string}`>;
+
+const PRESETS: { key: PresetKey; rounds: RoundConfig[] }[] = [
   { key: "presetPools", rounds: [{ type: "pools" }] },
   { key: "presetDoublePools", rounds: [{ type: "pools" }, { type: "pools" }] },
   { key: "presetElimination", rounds: [{ type: "elimination" }] },
