@@ -55,10 +55,11 @@ Run this as **one** Bash call from the checkout of the branch under review
 prints: later steps use that literal path.
 
 ```bash
-key=$(node scripts/pre-pr/cli.mjs key) && dir="${TMPDIR:-/tmp}/pre-pr-${key:0:12}" && echo "dir=$dir"
-git worktree remove --force "$dir/head" 2>/dev/null; git worktree add --detach "$dir/head" HEAD
+key=$(node scripts/pre-pr/cli.mjs key) && dir="${TMPDIR:-/tmp}/pre-pr-${key:0:12}" && echo "dir=$dir" || exit 1
+git worktree remove --force "$dir/head" 2>/dev/null; git worktree add --detach "$dir/head" HEAD || exit 1
 (
-  cd "$dir/head" && npm ci --silent
+  cd "$dir/head" || exit 1
+  npm ci --silent
   npm run -s mutate   > "$dir/mutation.txt" 2>&1   # Stryker on changed source and tooling files
   npm run -s pr-facts > "$dir/facts.md"            # tests, typecheck, lint vs main, build, actions, mutation score
 )
@@ -66,7 +67,9 @@ git worktree remove --force "$dir/head" 2>/dev/null; git worktree add --detach "
 
 The subshell keeps your own working directory in the main checkout, which
 step 5 needs. `pr-facts` builds with a dummy `POSTGRES_URL`, since the
-worktree has no `.env`. If a step fails, keep its output: a failing test,
+worktree has no `.env`. If `key` or `worktree add` fails, the block stops
+there: fix that first, since every later step would run on the wrong tree.
+If a later step fails, keep its output: a failing test,
 typecheck or build is a finding, not a reason to stop. `facts.md` names failing
 tests. Files exercised only through child processes show up in `mutation.txt`
 as NoCoverage (Stryker can't see coverage there): the Tests lens checks those
