@@ -301,7 +301,7 @@ Update an existing match.
 
 **Response** `200`: Updated match row
 
-**Errors**: `400` invalid body, null winner, no such match (`The match was not found`) or the match could not be saved (`The match could not be saved`), `403` unauthorized, `409` duplicate match (`These fencers already have a match in this round`; defensive, as an update doesn't change the unique columns)
+**Errors**: `400` invalid body, null winner, no such match (`The match was not found`) or the match could not be saved (`The match could not be saved`), `403` unauthorized
 
 ---
 
@@ -534,7 +534,7 @@ Submit match results from an external QR code scanner.
 }
 ```
 
-**Errors**: `400` validation error or the match could not be saved (body: a plain message such as `The match could not be saved`), `401` invalid/missing device token, `404` matchId not found/expired, `409` a fencer withdrew after the code was generated (`Withdrawn: <names>`), `500` database error
+**Errors**: `400` validation error or the match could not be saved (`The match could not be saved`), `401` invalid/missing device token, `404` matchId not found/expired, `409` a fencer withdrew after the code was generated (`Withdrawn: <names>`) or the bout was already recorded (`These fencers already have a match in this round`), `500` database error
 
 ---
 

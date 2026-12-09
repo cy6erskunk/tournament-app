@@ -100,19 +100,6 @@ describe("match error messages are readable by fencers and coaches", () => {
       expect(await updateMatch(form)).toEqual({ success: true, value: row });
     });
 
-    it("reports a duplicate bout in plain words, with the 23505 code", async () => {
-      vi.mocked(db.updateTable).mockReturnValue(
-        query(() => Promise.reject(uniqueViolation)) as never,
-      );
-      expect(await updateMatch(form)).toEqual({
-        success: false,
-        error: {
-          value: "These fencers already have a match in this round",
-          code: 23505,
-        },
-      });
-    });
-
     it("reports other database errors without internals", async () => {
       vi.mocked(db.updateTable).mockReturnValue(
         query(() => Promise.reject(otherError)) as never,

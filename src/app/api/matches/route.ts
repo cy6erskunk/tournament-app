@@ -107,11 +107,8 @@ export async function PUT(request: Request) {
   // add match to matches table
   const matchResult = await updateMatch(data.value);
   if (!matchResult.success) {
-    // Unique key violation (Duplicate entry)
-    const status = matchResult.error.code === 23505 ? 409 : 400;
-
     return new Response(matchResult.error.value, {
-      status,
+      status: 400,
     });
   }
 

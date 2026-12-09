@@ -326,17 +326,7 @@ describe('PUT /api/matches', () => {
         }));
     };
 
-    it('returns 409 with a readable body on a unique violation', async () => {
-        vi.mocked(updateMatch).mockResolvedValueOnce({
-            success: false,
-            error: { value: "These fencers already have a match in this round", code: 23505 },
-        });
-        const response = await adminPut();
-        expect(response.status).toBe(409);
-        expect(await response.text()).toBe("These fencers already have a match in this round");
-    });
-
-    it('returns 400 with a readable body on other update errors', async () => {
+    it('returns 400 with a readable body on update errors', async () => {
         vi.mocked(updateMatch).mockResolvedValueOnce({
             success: false,
             error: { value: "The match could not be saved" },

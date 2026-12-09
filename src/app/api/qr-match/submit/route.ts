@@ -146,8 +146,11 @@ export async function POST(request: Request) {
     const addResult = await addMatch(matchData_with_audit);
 
     if (!addResult.success) {
+      // Unique key violation: the bout was already recorded
+      const status = addResult.error.code === 23505 ? 409 : 400;
+
       return new Response(addResult.error.value, {
-        status: 400,
+        status,
         headers: getCorsHeaders(),
       });
     }
