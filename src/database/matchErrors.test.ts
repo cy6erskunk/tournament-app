@@ -43,6 +43,14 @@ describe("match error messages are readable by fencers and coaches", () => {
   });
 
   describe("addMatch", () => {
+    it("returns the saved row on success", async () => {
+      const row = { id: 7, ...form };
+      vi.mocked(db.insertInto).mockReturnValue(
+        query(() => Promise.resolve(row)) as never,
+      );
+      expect(await addMatch(form)).toEqual({ success: true, value: row });
+    });
+
     it("reports a duplicate bout in plain words, with the 23505 code", async () => {
       vi.mocked(db.insertInto).mockReturnValue(
         query(() => Promise.reject(uniqueViolation)) as never,
@@ -82,6 +90,14 @@ describe("match error messages are readable by fencers and coaches", () => {
       vi.mocked(db.selectFrom).mockReturnValue(
         query(() => Promise.resolve({ player1: "A", player2: "B" })) as never,
       );
+    });
+
+    it("returns the updated row on success", async () => {
+      const row = { id: 7, ...form };
+      vi.mocked(db.updateTable).mockReturnValue(
+        query(() => Promise.resolve(row)) as never,
+      );
+      expect(await updateMatch(form)).toEqual({ success: true, value: row });
     });
 
     it("reports a duplicate bout in plain words, with the 23505 code", async () => {
