@@ -180,8 +180,6 @@
     "addPlayersFailed": "Vissa spelare kunde inte läggas till"
   },
   "Brackets": {
-    "selectseed": "Välj matchordning från turneringen",
-    "noRRtournamentsfound": "Inga turneringar hittades",
     "seedFromPools": "Placera bracket från poolrunda"
   },
   "BulkEntry": {

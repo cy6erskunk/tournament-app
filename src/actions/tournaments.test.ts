@@ -5,7 +5,6 @@ import {
   getPools,
   getRounds,
   getRecentTournaments,
-  getTournamentsForSeeding,
   createTournament,
   removeTournamentPlayer,
   setTournamentPlayerWithdrawn,
@@ -26,7 +25,6 @@ vi.mock("@/helpers/getsession", () => ({ getSession: vi.fn() }));
 vi.mock("@/database/getTournament", () => ({
   getTournamentWithId: vi.fn(),
   getRecentTournaments: vi.fn(),
-  getTournamentsForSeeding: vi.fn(),
 }));
 vi.mock("@/database/getTournamentPlayers", () => ({
   getTournamentPlayers: vi.fn(),
@@ -204,11 +202,6 @@ describe("admin-only actions", () => {
       name: "setTournamentPlayerWithdrawn",
       call: () => setTournamentPlayerWithdrawn(ID, "Alice", true),
       db: () => withdrawalDb.setPlayerWithdrawn,
-    },
-    {
-      name: "getTournamentsForSeeding",
-      call: () => getTournamentsForSeeding(),
-      db: () => tournamentsDb.getTournamentsForSeeding,
     },
   ];
 

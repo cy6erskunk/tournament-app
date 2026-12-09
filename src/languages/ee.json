@@ -180,8 +180,6 @@
     "addPlayersFailed": "Mõnda mängijat ei saanud lisada"
   },
   "Brackets": {
-    "selectseed": "Valige turniirilt mängu järjekord",
-    "noRRtournamentsfound": "Turniire ei leitud",
     "seedFromPools": "Seedi brakett poolivoorust"
   },
   "BulkEntry": {
