@@ -252,7 +252,7 @@ Seed the bracket of an elimination round from the results of a pools round in th
 **Logic**:
 1. Checks that `poolsRoundId` belongs to the tournament, is a `pools` round, and is the last pools round before an elimination round (the round right after it is `elimination`)
 2. Refuses if the tournament is already seeded (a fencer has a `bracket_seed`)
-3. Refuses until every fencer who hasn't withdrawn has fenced everyone in their pool in that round (fencers with no pool count as one group). A fencer who can't finish is marked withdrawn, which eliminates them
+3. Refuses until every fencer who hasn't withdrawn has fenced everyone in their pool in that round (fencers with no pool count as one group). A fencer who can't finish is marked withdrawn, which eliminates them. A fencer alone in their group has no bouts in the round and is eliminated too
 4. Annuls all bouts of withdrawn fencers and leaves those fencers out, then ranks the remaining players across pools on that round's bouts only: win percentage, then hit index, then hits scored (all highest first); fencers still tied are ordered at random
 5. Calculates bracket positions with proper bye handling
 6. In one transaction, after locking the tournament's rows: checks again that it isn't seeded, clears `bracket_match` and `bracket_seed` for every fencer in the tournament, then writes them for the seeded fencers (no inserts)

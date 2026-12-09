@@ -483,6 +483,46 @@ describe("Brackets/Tournament — seed from pools round", () => {
     expect(setLoading).toHaveBeenLastCalledWith(false);
   });
 
+  it("clears an earlier refusal when seeding is tried again", async () => {
+    mockUseTournamentContext.mockReturnValue({
+      ...baseTournamentContext,
+      activeRound: 2,
+      rounds: [poolsRound, elimRound],
+      players: [aliceWithPoolMatch, bobWithPoolMatch],
+      setPlayers: vi.fn(),
+      setLoading: vi.fn(),
+    });
+    mockUseUserContext.mockReturnValue(adminUser);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        text: vi.fn().mockResolvedValue(
+          JSON.stringify({ error: "Pool bouts not fenced yet", unfenced: [["Alice", "Bob"]] }),
+        ),
+      })
+      // The retry fails without a response: no stale reason stays on screen
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Tournament />
+      </NextIntlClientProvider>,
+    );
+    const button = screen.getByText("Seed bracket from pools round");
+
+    fireEvent.click(button);
+    await screen.findByRole("alert");
+
+    fireEvent.click(button);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    consoleError.mockRestore();
+  });
+
   // ── Visibility edge cases ──
 
   function renderSeedView(overrides: Record<string, unknown>) {
