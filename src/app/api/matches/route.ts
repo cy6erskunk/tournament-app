@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       status = 409;
     }
 
-    return new Response(`Error adding match: ${matchResult.error.value}`, {
+    return new Response(matchResult.error.value, {
       status: status,
     });
   }
@@ -110,7 +110,7 @@ export async function PUT(request: Request) {
     // Unique key violation (Duplicate entry)
     const status = matchResult.error.code === 23505 ? 409 : 400;
 
-    return new Response(`Error updating match: ${matchResult.error.value}`, {
+    return new Response(matchResult.error.value, {
       status,
     });
   }

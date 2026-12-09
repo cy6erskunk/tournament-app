@@ -20,7 +20,7 @@ export async function addMatch(
       .executeTakeFirst();
 
     if (!res) {
-      return { success: false, error: { value: "Could not insert match" } };
+      return { success: false, error: { value: "The match could not be saved" } };
     }
 
     return { success: true, value: res };
@@ -31,12 +31,12 @@ export async function addMatch(
       return {
         success: false,
         error: {
-          value: "Unique key constraint violated",
+          value: "These fencers already have a match in this round",
           code: Number(error.code),
         },
       };
     }
 
-    return { success: false, error: { value: "Could not insert match" } };
+    return { success: false, error: { value: "The match could not be saved" } };
   }
 }

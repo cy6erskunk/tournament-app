@@ -627,8 +627,7 @@ describe('Match Logic & Database Interactions', () => {
       const responseText = await response.text();
 
       expect(response.status).toBe(400);
-      expect(responseText).toContain('Error adding/updating match');
-      expect(responseText).toContain('Add failed');
+      expect(responseText).toBe('Add failed');
     });
   });
 });

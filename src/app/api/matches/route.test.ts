@@ -225,21 +225,21 @@ describe('POST /api/matches', () => {
     it('returns 409 with a readable body on a unique violation', async () => {
         vi.mocked(addMatch).mockResolvedValueOnce({
             success: false,
-            error: { value: "Unique key constraint violated", code: 23505 },
+            error: { value: "These fencers already have a match in this round", code: 23505 },
         });
         const response = await adminPost();
         expect(response.status).toBe(409);
-        expect(await response.text()).toBe("Error adding match: Unique key constraint violated");
+        expect(await response.text()).toBe("These fencers already have a match in this round");
     });
 
     it('returns 400 with a readable body on other insert errors', async () => {
         vi.mocked(addMatch).mockResolvedValueOnce({
             success: false,
-            error: { value: "Could not insert match" },
+            error: { value: "The match could not be saved" },
         });
         const response = await adminPost();
         expect(response.status).toBe(400);
-        expect(await response.text()).toBe("Error adding match: Could not insert match");
+        expect(await response.text()).toBe("The match could not be saved");
     });
 });
 
@@ -329,20 +329,20 @@ describe('PUT /api/matches', () => {
     it('returns 409 with a readable body on a unique violation', async () => {
         vi.mocked(updateMatch).mockResolvedValueOnce({
             success: false,
-            error: { value: "Unique key constraint violated", code: 23505 },
+            error: { value: "These fencers already have a match in this round", code: 23505 },
         });
         const response = await adminPut();
         expect(response.status).toBe(409);
-        expect(await response.text()).toBe("Error updating match: Unique key constraint violated");
+        expect(await response.text()).toBe("These fencers already have a match in this round");
     });
 
     it('returns 400 with a readable body on other update errors', async () => {
         vi.mocked(updateMatch).mockResolvedValueOnce({
             success: false,
-            error: { value: "Could not insert match" },
+            error: { value: "The match could not be saved" },
         });
         const response = await adminPut();
         expect(response.status).toBe(400);
-        expect(await response.text()).toBe("Error updating match: Could not insert match");
+        expect(await response.text()).toBe("The match could not be saved");
     });
 });

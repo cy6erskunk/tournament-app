@@ -146,7 +146,7 @@ export async function POST(request: Request) {
     const addResult = await addMatch(matchData_with_audit);
 
     if (!addResult.success) {
-      return new Response(`Error adding/updating match: ${JSON.stringify(addResult.error)}`, {
+      return new Response(addResult.error.value, {
         status: 400,
         headers: getCorsHeaders(),
       });
