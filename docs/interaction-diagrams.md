@@ -179,9 +179,11 @@ sequenceDiagram
 
     Admin->>API: Click "Seed from tournament"
     Admin->>API: GET /api/tournament/{srcId}/seed/{targetId}
+    API->>DB: Fetch target's players
+    DB-->>API: 409 if any already has a bracket_seed
     API->>DB: Fetch players + matches from source
     DB-->>API: player data
-    API->>API: Sort by win% (descending)
+    API->>API: Rank by win %, hit index, hits scored, random
     API->>API: Calculate bracket positions + byes
     API->>DB: INSERT tournament_players with bracket_match and bracket_seed
     API-->>Admin: Seeded bracket data
