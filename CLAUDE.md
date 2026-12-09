@@ -197,7 +197,7 @@ Round-robin tournaments always have at least one pool. With two or more pools, e
 - `src/app/api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]/route.ts` — POST seeds an elimination bracket from a pools round (admin)
 - `src/database/newPlayer.ts` — `updatePlayersBracketSeeding` writes `bracket_match`/`bracket_seed` on existing `tournament_players` rows (refuses with `ALREADY_SEEDED` if the tournament is already seeded)
 - `src/helpers/poolSeeding.ts` — `rankForPoolSeeding`, `unfencedPoolBouts`
-- `src/helpers/bracketSeeding.ts` — `rankForSeeding`, `seedPairs`, `assignSeeds`, shared by both seeding routes
+- `src/helpers/bracketSeeding.ts` — `rankForSeeding`, `seedPairs`, `assignSeeds`, used by seed-from-pools
 - `migrations/012_add_withdrawn.ts` — adds `withdrawn` (default false) on `tournament_players`
 - `src/database/setPlayerWithdrawn.ts` — `setPlayerWithdrawn`, `getWithdrawnPlayers`
 - `src/helpers/withdrawal.ts` — `annulWithdrawnBouts`, `annulForStandings`, `withdrawnLast`
