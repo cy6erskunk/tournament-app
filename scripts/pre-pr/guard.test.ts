@@ -56,7 +56,7 @@ describe("failing closed", () => {
     throw new Error("boom");
   };
 
-  it.each(["git push origin x", "git -C sub push", "gh pr create --fill", "gh pr new"])(
+  it.each(["git push origin x", "git -C sub push", "gh pr create --fill", "gh pr new", "gh -R o/r pr create"])(
     "blocks %s when the guard throws",
     (command) => {
       const result = handleHookInput(input(command), boom);
@@ -100,6 +100,9 @@ describe("failing closed", () => {
       expect(push.status).toBe(2);
       expect(push.stderr).toContain("the guard failed to load");
       expect(run(input("gh pr create")).status).toBe(2);
+      // Flags between the words, as Claude often types them
+      expect(run(input("git -C sub push")).status).toBe(2);
+      expect(run(input("gh -R o/r pr create")).status).toBe(2);
       expect(run(input("git status")).status).toBe(0);
       expect(run(input("git push", "PostToolUse")).status).toBe(0);
     } finally {
