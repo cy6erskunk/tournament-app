@@ -180,8 +180,6 @@
     "addPlayersFailed": "Some players could not be added"
   },
   "Brackets": {
-    "selectseed": "Select match order from tournament",
-    "noRRtournamentsfound": "No tournaments found",
     "seedFromPools": "Seed bracket from pools round",
     "boutsUnfenced": "Not all pool bouts have been fenced yet: {bouts}. Mark a fencer who can't continue as withdrawn.",
     "seedFailed": "Seeding failed."

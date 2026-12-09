@@ -150,39 +150,3 @@ export async function updatePlayersBracketSeeding(
     return { success: false, error: "Error updating player bracket seeding" };
   }
 }
-
-export async function addPlayers(
-  players: Player[],
-): Promise<Result<number, string>> {
-  const data = players
-    .filter((player) => player)
-    .map((player) => {
-      return {
-        player_name: player.player.player_name,
-        tournament_id: player.player.tournament_id,
-        bracket_match: player.player.bracket_match,
-        bracket_seed: player.player.bracket_seed,
-      };
-    });
-
-  try {
-    const res = await db
-      .insertInto("tournament_players")
-      .values(data)
-      .executeTakeFirst();
-
-    console.log(res);
-    const count = Number(res.numInsertedOrUpdatedRows);
-    if (!count) {
-      return { success: false, error: "Error adding players to tournament" };
-    }
-
-    return { success: true, value: count };
-  } catch (error) {
-    console.log(error);
-    return {
-      success: false,
-      error: "Error adding players to tournament (catch)",
-    };
-  }
-}

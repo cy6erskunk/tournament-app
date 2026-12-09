@@ -215,30 +215,6 @@ Delete a tournament.
 
 ---
 
-### GET `/api/tournament/[tournamentId]/seed/[currentId]`
-
-Generate bracket seeding from a completed tournament's results.
-
-**Auth**: Admin required
-
-**URL Params**:
-- `tournamentId`: Source tournament (results to seed from)
-- `currentId`: Target bracket tournament
-
-Refuses (`400`) if any elimination round of the target tournament follows a `pools` round: such a bracket is seeded from its pools round (`seed-from-pools`).
-
-**Logic**:
-1. Fetches all players and matches from the source tournament
-2. Ranks players by win percentage, then hit index, then hits scored (all highest first); fencers still tied are ordered at random (`rankForSeeding`, the same order as `seed-from-pools`)
-3. Calculates bracket positions with proper bye handling
-4. Creates `tournament_players` entries with `bracket_match` and `bracket_seed`
-
-**Errors**: `400` invalid ids, an elimination round after a pools round, or a failed insert; `409` the target tournament is already seeded (a fencer has a `bracket_seed`); `500` the target's players can't be read
-
-**Response** `200`: Array of seeded player pairs (`null` for a bye)
-
----
-
 ### POST `/api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]`
 
 Seed the bracket of an elimination round from the results of a pools round in the same tournament.
@@ -297,7 +273,7 @@ Create a new match.
 
 **Response** `200`: Created match row
 
-**Errors**: `400` invalid body or null winner, `403` unauthorized, `409` duplicate match (unique constraint) or a fencer has withdrawn (`Withdrawn: <names>`), `500` the withdrawal check failed
+**Errors**: `400` invalid body, null winner, or the match could not be saved (`The match could not be saved`), `403` unauthorized, `409` duplicate match (unique constraint; `These fencers already have a match in this round`) or a fencer has withdrawn (`Withdrawn: <names>`), `500` the withdrawal check failed
 
 ---
 
@@ -310,6 +286,8 @@ Update an existing match.
 **Request Body**: Same as POST
 
 **Response** `200`: Updated match row
+
+**Errors**: `400` invalid body, null winner, no such match (`The match was not found`) or the match could not be saved (`The match could not be saved`), `403` unauthorized
 
 ---
 
@@ -542,7 +520,7 @@ Submit match results from an external QR code scanner.
 }
 ```
 
-**Errors**: `400` validation error, `401` invalid/missing device token, `404` matchId not found/expired, `409` a fencer withdrew after the code was generated (`Withdrawn: <names>`), `500` database error
+**Errors**: `400` validation error or the match could not be saved (`The match could not be saved`), `401` invalid/missing device token, `404` matchId not found/expired, `409` a fencer withdrew after the code was generated (`Withdrawn: <names>`) or the bout was already recorded (`These fencers already have a match in this round`), `500` database error
 
 ---
 

@@ -180,8 +180,6 @@
     "addPlayersFailed": "Joitain pelaajia ei voitu lisätä"
   },
   "Brackets": {
-    "selectseed": "Valitse ottelujärjestys turnauksesta",
-    "noRRtournamentsfound": "Ei turnauksia löydetty",
     "seedFromPools": "Laske sijoitukset poolikierroksesta",
     "boutsUnfenced": "Kaikkia pooliotteluita ei ole vielä otelty: {bouts}. Merkitse keskeyttäneeksi ottelija, joka ei voi jatkaa.",
     "seedFailed": "Sijoitusten laskeminen epäonnistui."

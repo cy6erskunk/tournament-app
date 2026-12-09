@@ -177,15 +177,15 @@ sequenceDiagram
     participant API as Seed API
     participant DB as Database
 
-    Admin->>API: Click "Seed from tournament"
-    Admin->>API: GET /api/tournament/{srcId}/seed/{targetId}
-    API->>DB: Fetch target's players
-    DB-->>API: 409 if any already has a bracket_seed
-    API->>DB: Fetch players + matches from source
+    Admin->>API: Click "Seed bracket from pools round"
+    Admin->>API: POST /api/tournament/{id}/seed-from-pools/{poolsRoundId}
+    API->>DB: Fetch players + matches of the tournament
     DB-->>API: player data
-    API->>API: Rank by win %, hit index, hits scored, random
+    API-->>Admin: 409 if a fencer already has a bracket_seed
+    API-->>Admin: 409 with the bouts still to fence, if any pool bout is unfenced
+    API->>API: Rank on that pools round's bouts (win %, hit index, hits scored, random)
     API->>API: Calculate bracket positions + byes
-    API->>DB: INSERT tournament_players with bracket_match and bracket_seed
+    API->>DB: In one transaction: lock the rows (409 if seeded meanwhile), UPDATE bracket_match and bracket_seed
     API-->>Admin: Seeded bracket data
     Note over Admin: Bracket view renders matches
 ```

@@ -228,11 +228,12 @@ Content-Type: application/json
 | Status Code | Message | Cause |
 |-------------|---------|-------|
 | `400` | "Error reading match result" | Invalid JSON in request body |
-| `400` | "Error adding/updating match: ..." | Failed to save match (validation error) |
+| `400` | "The match could not be saved" | Failed to save match (database error) |
 | `401` | "Device registration required for this tournament" | Tournament requires deviceToken but none provided |
 | `401` | "Invalid device token" | Provided deviceToken doesn't exist in system |
 | `404` | "Invalid or expired match ID" | matchId not found (already used or never existed) |
 | `404` | "Tournament not found" | Tournament was deleted |
+| `409` | "These fencers already have a match in this round" | A result for this bout was already recorded |
 
 **Important Notes**:
 - **Match IDs are single-use**: Once successfully submitted, the matchId is permanently removed from the system

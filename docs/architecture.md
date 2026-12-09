@@ -83,7 +83,7 @@ tournament-app/
 │   │       │   └── [tournamentId]/
 │   │       │       ├── players/    # Tournament players
 │   │       │       ├── pools/      # Pool management
-│   │       │       └── seed/       # Bracket seeding
+│   │       │       └── seed-from-pools/  # Bracket seeding from a pools round
 │   │       ├── qr-match/       # QR code match system
 │   │       │   ├── generate/   # Generate QR match
 │   │       │   └── submit/     # Submit QR match results (CORS)

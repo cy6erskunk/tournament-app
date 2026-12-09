@@ -7,10 +7,9 @@ import type { Player } from "@/types/Player";
 
 // ── Mock dependencies ───────────────────────────────────────────────────────
 
+// WithdrawButton imports this action; keep the real module (and the database) out
 vi.mock("@/actions/tournaments", () => ({
-  getTournamentsForSeeding: vi
-    .fn()
-    .mockResolvedValue({ success: true, value: [] }),
+  setTournamentPlayerWithdrawn: vi.fn(),
 }));
 
 const mockUseUserContext = vi.fn<
@@ -60,8 +59,6 @@ vi.mock("@/context/TournamentContext", () => ({
 
 const messages = {
   Brackets: {
-    selectseed: "Select a tournament to seed from",
-    noRRtournamentsfound: "No tournaments found",
     seedFromPools: "Seed bracket from pools round",
     boutsUnfenced: "Not all pool bouts have been fenced yet: {bouts}.",
     seedFailed: "Seeding failed.",
@@ -557,70 +554,6 @@ describe("Brackets/Tournament — seed from pools round", () => {
     });
     expect(screen.getByText("Alice")).toBeTruthy();
     expect(screen.getByText("Bob")).toBeTruthy();
-  });
-
-  it("does not offer seeding from another tournament when a pools round precedes the elimination round", () => {
-    renderSeedView({ players: [] });
-    expect(screen.queryByText("Select a tournament to seed from")).toBeNull();
-  });
-
-  it("still offers seeding from another tournament for an elimination-only tournament with no players", () => {
-    renderSeedView({ players: [], rounds: [{ id: 6, tournament_id: 1, round_order: 1, type: "elimination" }], activeRound: 1 });
-    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
-  });
-
-  it("still offers it when the pools round comes after the only elimination round", () => {
-    const elimFirst = { id: 6, tournament_id: 1, round_order: 1, type: "elimination" };
-    const poolsLater = { id: 5, tournament_id: 1, round_order: 2, type: "pools" };
-    renderSeedView({ players: [], rounds: [elimFirst, poolsLater], activeRound: 1 });
-    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
-  });
-
-  it("still offers it for a tournament of two elimination rounds", () => {
-    renderSeedView({ players: [], rounds: twoEliminationRounds, activeRound: 2 });
-    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
-  });
-
-  it("still offers it when pools rounds are followed only by pools rounds", () => {
-    const pools1 = { id: 5, tournament_id: 1, round_order: 1, type: "pools" };
-    const pools2 = { id: 7, tournament_id: 1, round_order: 2, type: "pools" };
-    renderSeedView({ players: [], rounds: [pools1, pools2], activeRound: 2 });
-    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
-  });
-
-  it("hides it as soon as rounds change so that an elimination round follows pools", () => {
-    const elim1 = { id: 6, tournament_id: 1, round_order: 1, type: "elimination" };
-    const ctx = { ...baseTournamentContext, players: [], activeRound: 1 };
-    mockUseUserContext.mockReturnValue(adminUser);
-    mockUseTournamentContext.mockReturnValue({ ...ctx, rounds: [elim1] });
-    const view = () => (
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <Tournament />
-      </NextIntlClientProvider>
-    );
-    const { rerender } = render(view());
-    expect(screen.getByText("Select a tournament to seed from")).toBeTruthy();
-
-    mockUseTournamentContext.mockReturnValue({
-      ...ctx,
-      rounds: [
-        elim1,
-        { id: 5, tournament_id: 1, round_order: 2, type: "pools" },
-        { id: 7, tournament_id: 1, round_order: 3, type: "elimination" },
-      ],
-    });
-    rerender(view());
-    expect(screen.queryByText("Select a tournament to seed from")).toBeNull();
-  });
-
-  it("does not offer it on any round once an elimination round follows a pools round", () => {
-    const rounds = [
-      { id: 6, tournament_id: 1, round_order: 1, type: "elimination" },
-      { id: 5, tournament_id: 1, round_order: 2, type: "pools" },
-      { id: 7, tournament_id: 1, round_order: 3, type: "elimination" },
-    ];
-    renderSeedView({ players: [], rounds, activeRound: 1 });
-    expect(screen.queryByText("Select a tournament to seed from")).toBeNull();
   });
 
   it("updates the bracket when switching from an elimination-only round to one after pools", () => {

@@ -95,19 +95,19 @@ A **double round-robin** is represented as two separate `pools` rounds — playe
 
 ### Bracket (Elimination)
 
-One `elimination` round. Players are seeded based on results from a previous tournament (typically a round-robin qualifier), or, when the elimination round follows a `pools` round in the same tournament, from that pools round's results (**Seed bracket from pools round**).
+One `elimination` round. When the elimination round follows a `pools` round in the same tournament, players are seeded from that pools round's results (**Seed bracket from pools round**); otherwise players are paired in player-list order, without seeding.
 
 **Best for**: Finals and championship rounds, follow-up to round-robin qualifiers, quick resolution with a clear winner.
 
 **Features**:
-- Automatic seeding from qualifying tournament results
+- Automatic seeding from the preceding pools round
 - Proper bye calculation for non-power-of-2 player counts
 - Visual bracket display with round-by-round navigation
 - Winners advance automatically
 
 ### Pools + Elimination (common club championship format)
 
-Run pool round(s) first, then seed an elimination bracket from the standings. Within one tournament, add a `pools` round followed by an `elimination` round; on the elimination round an admin clicks **Seed bracket from pools round** to seed the bracket from the most recent preceding pools round. Until then the bracket stays empty, and seeding from another tournament isn't offered. Fencers from all pools are ranked together on that round's bouts: win %, then hit index, then hits scored; fencers still tied are seeded in random order. The button refuses to seed until every fencer has fenced everyone in their pool, and lists the bouts still to fence; a fencer who can't finish is marked withdrawn, which eliminates them (see below). A fencer alone in their pool, or the only fencer without a pool, has no bouts and is eliminated too. Alternatively, create two separate tournaments — a round-robin for the group stage and a brackets tournament for the finals — and use the seeding tool to transfer results.
+Run pool round(s) first, then seed an elimination bracket from the standings. Within one tournament, add a `pools` round followed by an `elimination` round; on the elimination round an admin clicks **Seed bracket from pools round** to seed the bracket from the most recent preceding pools round. Until then the bracket stays empty. Fencers from all pools are ranked together on that round's bouts: win %, then hit index, then hits scored; fencers still tied are seeded in random order. The button refuses to seed until every fencer has fenced everyone in their pool, and lists the bouts still to fence; a fencer who can't finish is marked withdrawn, which eliminates them (see below). A fencer alone in their pool, or the only fencer without a pool, has no bouts and is eliminated too.
 
 ---
 
@@ -127,18 +127,18 @@ Run pool round(s) first, then seed an elimination bracket from the standings. Wi
 
 **Scenario**: 16 fencers compete in a club championship with group stage and elimination finals.
 
-**Phase 1 — Group Stage**:
-1. Admin creates a "Round Robin" tournament: "Club Championship — Groups"
-2. Create 2 pools (Pool 1 and Pool 2)
-3. Assign 8 players to each pool
-4. Each pool completes all matches (28 matches per pool)
-5. Leaderboard shows all 16 players ranked by win percentage
+Admin creates one tournament, "Club Championship", with a `pools` round followed by an `elimination` round.
 
-**Phase 2 — Elimination**:
-1. Admin creates a "Brackets" tournament: "Club Championship — Finals"
-2. Seeds the bracket from the group stage results (top players get favorable draws)
-3. Bracket matches are entered as they occur
-4. Winners advance through the bracket to determine the champion
+**Phase 1 — Group Stage** (pools round):
+1. Create 2 pools (Pool 1 and Pool 2)
+2. Assign 8 players to each pool
+3. Each pool completes all matches (28 matches per pool)
+4. Leaderboard ranks each pool separately
+
+**Phase 2 — Elimination** (elimination round):
+1. Admin opens the elimination round and clicks **Seed bracket from pools round**: fencers from both pools are ranked together on the pools round's bouts, and the top players get favorable draws
+2. Bracket matches are entered as they occur
+3. Winners advance through the bracket to determine the champion
 
 ### Use Case 3: Quick Tournament with QR Codes
 
@@ -277,12 +277,12 @@ An admin can mark a fencer as withdrawn with **Mark as withdrawn**, next to the 
 - Click **Next** / **Previous** to switch between rounds
 - Round 1 uses blue highlighting; round 2+ uses violet
 
-### Seeding a Bracket from Round-Robin Results
+### Seeding a Bracket from a Pools Round
 
-1. Create a new bracket tournament
-2. Click the seeding option and select the source tournament
-3. Players are ranked by their results in the source tournament: win percentage, then hit index, then hits scored; ties are drawn at random
-4. The bracket is generated with proper seeding (best players get byes and favorable draws)
+1. Create a tournament with a `pools` round followed by an `elimination` round
+2. Fence the pools round
+3. As an admin, open the elimination round and click **Seed bracket from pools round** (shown until the bracket is seeded)
+4. Players are ranked on that pools round's bouts (win %, then hit index, then hits scored; ties are drawn at random) and the bracket is generated with proper seeding (best players get byes and favorable draws)
 5. Bracket matches can then be entered normally
 
 ---

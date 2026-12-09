@@ -6,16 +6,13 @@ import Match from "./Match";
 import { useTournamentContext } from "@/context/TournamentContext";
 import type { Player } from "@/types/Player";
 import type { MatchRow } from "@/types/MatchTypes";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Rounds from "./Rounds";
 import RoundNav from "@/components/rounds";
 import { jsonParser } from "@/helpers/jsonParser";
 import { POOL_BOUTS_UNFENCED } from "@/helpers/actionErrors";
-import { getTournamentsForSeeding } from "@/actions/tournaments";
 import { useTranslations } from "next-intl";
 import { useUserContext } from "@/context/UserContext";
-import type { TournamentPlayersCount } from "@/types/TournamentPlayersCount";
-import { UserIcon } from "@heroicons/react/24/outline";
 
 // These types describe a match on the frontend, not 1:1 with
 // database data as this is also used for displaying matches
@@ -49,7 +46,6 @@ export default function Tournament() {
   const t = useTranslations("Brackets");
   const context = useTournamentContext();
   const [capacity, setCapacity] = useState<number | undefined>(undefined);
-  const [seedTournaments, setSeedTournaments] = useState<TournamentPlayersCount[]>([]);
   const [seedError, setSeedError] = useState<string | null>(null);
 
   // Why seeding was refused: the pool bouts still to fence, or a generic error
@@ -321,41 +317,6 @@ export default function Tournament() {
     context.setLoading(false);
   }
 
-  // Seed this tournament based on another tournament
-  async function seedTournament(tournamentId: number) {
-    if (context.loading) return;
-
-    context.setLoading(true);
-
-    try {
-      if (!context.tournament) {
-        context.setLoading(false);
-        return;
-      }
-
-      const res = await fetch(
-        `/api/tournament/${tournamentId}/seed/${context.tournament.id}`,
-      );
-
-      if (!res.ok) {
-        context.setLoading(false);
-        return;
-      }
-      const players = jsonParser<Player[]>(await res.text());
-      if (!players.success) {
-        context.setLoading(false);
-        return;
-      }
-
-      context.setPlayers(players.value);
-    } catch (error) {
-      context.setLoading(false);
-      console.error(error);
-    }
-
-    context.setLoading(false);
-  }
-
   // An elimination round that follows a pools round is seeded only from the
   // last pools round before it, and only when an admin explicitly does so.
   const precedingPoolsRound = useMemo(() => {
@@ -368,19 +329,6 @@ export default function Tournament() {
       .sort((a, b) => b.round_order - a.round_order)[0];
   }, [context.rounds, context.activeRound]);
   const alreadySeeded = context.players.some((p) => p?.player.bracket_seed);
-  // Same rule as the seed/[currentId] route: once any elimination round follows
-  // a pools round, the bracket can't be seeded from another tournament
-  const poolsBeforeElimination = useMemo(
-    () =>
-      context.rounds.some(
-        (pools) =>
-          pools.type === "pools" &&
-          context.rounds.some(
-            (elim) => elim.type === "elimination" && elim.round_order > pools.round_order,
-          ),
-      ),
-    [context.rounds],
-  );
 
   const tournament = useMemo(() => {
     if (context.loading) return [];
@@ -485,19 +433,6 @@ export default function Tournament() {
     alreadySeeded,
   ]);
 
-  useEffect(() => {
-    async function fetchTournamentsForSeeding() {
-      const tournaments = await getTournamentsForSeeding();
-      if (tournaments.success) {
-        setSeedTournaments(tournaments.value);
-        return;
-      }
-    }
-    fetchTournamentsForSeeding().catch((error) => {
-      console.error("Error loading tournaments for seeding:", error);
-    });
-  }, []);
-
   // TODO: Handle the case where tournament is null
   if (!tournament) {
     return;
@@ -509,34 +444,6 @@ export default function Tournament() {
         <TournamentTitle />
         <RoundNav />
       </div>
-
-      {/* select seed from any tournament */}
-      {!context.players.length && !poolsBeforeElimination && account.user?.role === "admin" ? (
-        <div className="container mx-auto w-full space-y-5">
-          <h1 className="text-2xl font-bold">{t("selectseed")}</h1>
-          {seedTournaments.length > 0 ? (
-            <ul className="flex flex-col gap-8">
-              {seedTournaments.map((tour) => (
-                <li className="max-w-sm" key={tour.id}>
-                  <button
-                    type="button"
-                    className="flex justify-between gap-4 py-4 px-3 rounded-md shadow-xs border border-black hover:bg-gray-100 w-full"
-                    onClick={() => seedTournament(tour.id)}
-                  >
-                    {tour.name}
-                    <div className="flex items-center">
-                      <UserIcon className="h-5 w-5" />
-                      {tour.playersCount}
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>{t("noRRtournamentsfound")}</p>
-          )}
-        </div>
-      ) : null}
 
       {/* seed elimination bracket from preceding pools round */}
       {precedingPoolsRound && !alreadySeeded && account.user?.role === "admin" ? (

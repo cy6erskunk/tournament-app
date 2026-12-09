@@ -74,14 +74,6 @@ export async function getRecentTournaments(offset: number) {
   return tournaments.getRecentTournaments(offset);
 }
 
-export async function getTournamentsForSeeding() {
-  const session = await requireAdmin();
-  if (!session.success) {
-    return session;
-  }
-  return tournaments.getTournamentsForSeeding();
-}
-
 const createTournamentArgs = z.tuple([
   z.date(),
   z.array(z.object({ type: z.enum(["pools", "elimination"]) })).min(1),

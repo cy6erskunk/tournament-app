@@ -627,8 +627,68 @@ describe('Match Logic & Database Interactions', () => {
       const responseText = await response.text();
 
       expect(response.status).toBe(400);
-      expect(responseText).toContain('Error adding/updating match');
-      expect(responseText).toContain('Add failed');
+      expect(responseText).toBe('Add failed');
+    });
+
+    it('returns 409 when the bout was already recorded (unique violation)', async () => {
+      // Mock valid match data
+      vi.mocked(getQRMatch).mockResolvedValue({
+        success: true,
+        value: {
+          match_id: 'test-match-123',
+          created_at: new Date(),
+          player1: 'Alice',
+          player2: 'Bob',
+          tournament_id: 1,
+          match: 1,
+        },
+      });
+
+      // Mock tournament not requiring identity
+      vi.mocked(db.selectFrom).mockReturnValue({
+        select: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            executeTakeFirst: vi.fn().mockResolvedValue({
+              require_submitter_identity: false,
+            }),
+          }),
+        }),
+      } as any);
+
+      vi.mocked(validateSubmitter).mockResolvedValue({
+        success: true,
+        submitterToken: null,
+      });
+
+      // Mock BOTH to FAIL
+      vi.mocked(updateMatch).mockResolvedValue({
+        success: false,
+        error: { value: 'Update failed' },
+      });
+      vi.mocked(addMatch).mockResolvedValue({
+        success: false,
+        error: { value: 'These fencers already have a match in this round', code: 23505 },
+      });
+
+      // Ensure removeQRMatch is NOT called (or at least check behavior on failure)
+      vi.mocked(removeQRMatch).mockClear();
+
+      const request = new Request('http://localhost/api/qr-match/submit', {
+        method: 'POST',
+        body: JSON.stringify({
+          matchId: 'test-match-123',
+          player1_hits: 10,
+          player2_hits: 8,
+          winner: 'Alice',
+        }),
+      });
+
+      const response = await POST(request);
+      const responseText = await response.text();
+
+      expect(response.status).toBe(409);
+      expect(responseText).toBe('These fencers already have a match in this round');
+      expect(removeQRMatch).not.toHaveBeenCalled();
     });
   });
 });

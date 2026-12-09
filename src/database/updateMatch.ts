@@ -3,14 +3,9 @@ import { Result } from "@/types/result";
 import { db } from "./database";
 import { NewMatch, MatchRow } from "@/types/MatchTypes";
 
-// Type guard to check if the error has a code property
-function isErrorWithCode(error: any): error is { code: string } {
-  return typeof error === "object" && "code" in error;
-}
-
 export async function updateMatch(
   form: NewMatch,
-): Promise<Result<MatchRow, { value: string; code?: number }>> {
+): Promise<Result<MatchRow, { value: string }>> {
   try {
     const match = await db
       .selectFrom("matches")
@@ -67,23 +62,14 @@ export async function updateMatch(
       .returningAll()
       .executeTakeFirst();
     if (!res) {
-      return { success: false, error: { value: "Could not insert match" } };
+      return { success: false, error: { value: "The match was not found" } };
     }
 
     return { success: true, value: res };
   } catch (error) {
     console.log(error);
-    // Check if the error is due to a unique key constraint violation
-    if (isErrorWithCode(error) && error.code === "23505") {
-      return {
-        success: false,
-        error: {
-          value: "Unique key constraint violated",
-          code: Number(error.code),
-        },
-      };
-    }
-
-    return { success: false, error: { value: "Could not insert match" } };
+    // No unique violation is possible here: the UPDATE never sets the
+    // columns of the matches unique index (players, round_id, tournament_id)
+    return { success: false, error: { value: "The match could not be saved" } };
   }
 }
