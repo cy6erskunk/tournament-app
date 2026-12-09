@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Rounds from "./Rounds";
 import RoundNav from "@/components/rounds";
 import { jsonParser } from "@/helpers/jsonParser";
+import { POOL_BOUTS_UNFENCED } from "@/helpers/actionErrors";
 import { getTournamentsForSeeding } from "@/actions/tournaments";
 import { useTranslations } from "next-intl";
 import { useUserContext } from "@/context/UserContext";
@@ -49,6 +50,18 @@ export default function Tournament() {
   const context = useTournamentContext();
   const [capacity, setCapacity] = useState<number | undefined>(undefined);
   const [seedTournaments, setSeedTournaments] = useState<TournamentPlayersCount[]>([]);
+  const [seedError, setSeedError] = useState<string | null>(null);
+
+  // Why seeding was refused: the pool bouts still to fence, or a generic error
+  async function seedFailure(res: Response): Promise<string> {
+    const body = jsonParser<{ error?: string; unfenced?: [string, string][] }>(await res.text());
+    if (body.success && body.value?.error === POOL_BOUTS_UNFENCED && body.value.unfenced) {
+      return t("boutsUnfenced", {
+        bouts: body.value.unfenced.map(([a, b]) => `${a}–${b}`).join(", "),
+      });
+    }
+    return t("seedFailed");
+  }
   const account = useUserContext();
 
   const getMatchByPlayer = (player: Player, round: Round) => {
@@ -281,6 +294,7 @@ export default function Tournament() {
     if (context.loading || !context.tournament) return;
 
     context.setLoading(true);
+    setSeedError(null);
     try {
       const res = await fetch(
         `/api/tournament/${context.tournament.id}/seed-from-pools/${poolsRoundId}`,
@@ -288,6 +302,7 @@ export default function Tournament() {
       );
 
       if (!res.ok) {
+        setSeedError(await seedFailure(res));
         context.setLoading(false);
         return;
       }
@@ -533,6 +548,11 @@ export default function Tournament() {
           >
             {t("seedFromPools")}
           </button>
+          {seedError && (
+            <p role="alert" className="text-red-700">
+              {seedError}
+            </p>
+          )}
         </div>
       ) : null}
 

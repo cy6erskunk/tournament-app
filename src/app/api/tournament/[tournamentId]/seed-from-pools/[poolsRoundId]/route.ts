@@ -2,9 +2,9 @@ import { getTournamentPlayers } from "@/database/getTournamentPlayers";
 import { updatePlayersBracketSeeding } from "@/database/newPlayer";
 import { getRounds } from "@/database/getRounds";
 import { getSession } from "@/helpers/getsession";
-import { rankForPoolSeeding } from "@/helpers/poolSeeding";
+import { rankForPoolSeeding, unfencedPoolBouts } from "@/helpers/poolSeeding";
 import { assignSeeds } from "@/helpers/bracketSeeding";
-import { ALREADY_SEEDED } from "@/helpers/actionErrors";
+import { ALREADY_SEEDED, POOL_BOUTS_UNFENCED } from "@/helpers/actionErrors";
 import { Player } from "@/types/Player";
 
 type Params = {
@@ -59,8 +59,16 @@ export async function POST(request: Request, { params }: Params) {
     return new Response(ALREADY_SEEDED, { status: 409 });
   }
 
+  // Every fencer still in the competition must have fenced everyone in their
+  // pool first; a fencer who can't is marked withdrawn, and so eliminated
+  const unfenced = unfencedPoolBouts(status.value, rid);
+  if (unfenced.length) {
+    return Response.json({ error: POOL_BOUTS_UNFENCED, unfenced }, { status: 409 });
+  }
+
   // Win %, then hit index, then hits scored; remaining ties are drawn at
-  // random. Fencers with no bouts in the pools round are eliminated.
+  // random. Withdrawn fencers are eliminated, and so is anyone left with no
+  // bouts in the pools round (only possible alone in a pool).
   const ranked = rankForPoolSeeding(status.value, rid);
   if (ranked.length < 2) {
     return new Response("Not enough players to seed", { status: 400 });

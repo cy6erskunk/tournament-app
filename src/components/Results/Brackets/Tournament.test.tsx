@@ -63,6 +63,8 @@ const messages = {
     selectseed: "Select a tournament to seed from",
     noRRtournamentsfound: "No tournaments found",
     seedFromPools: "Seed bracket from pools round",
+    boutsUnfenced: "Not all pool bouts have been fenced yet: {bouts}.",
+    seedFailed: "Seeding failed.",
   },
   Leaderboard: {
     withdrawn: "Withdrawn",
@@ -439,6 +441,46 @@ describe("Brackets/Tournament — seed from pools round", () => {
       );
       expect(setPlayers).toHaveBeenCalledWith(seededPlayers);
     });
+  });
+
+  it.each([
+    [
+      "lists the pool bouts still to fence",
+      409,
+      JSON.stringify({ error: "Pool bouts not fenced yet", unfenced: [["Alice", "Bob"], ["Bob", "Cid"]] }),
+      "Not all pool bouts have been fenced yet: Alice–Bob, Bob–Cid.",
+    ],
+    ["says seeding failed for any other refusal", 409, "Tournament already seeded", "Seeding failed."],
+    ["says seeding failed for a JSON body without bouts", 500, "null", "Seeding failed."],
+  ])("when seeding is refused, %s", async (_label, status, body, message) => {
+    const setPlayers = vi.fn();
+    const setLoading = vi.fn();
+    mockUseTournamentContext.mockReturnValue({
+      ...baseTournamentContext,
+      activeRound: 2,
+      rounds: [poolsRound, elimRound],
+      players: [aliceWithPoolMatch, bobWithPoolMatch],
+      setPlayers,
+      setLoading,
+    });
+    mockUseUserContext.mockReturnValue(adminUser);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status, text: vi.fn().mockResolvedValue(body) }),
+    );
+
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Tournament />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(screen.getByText("Seed bracket from pools round"));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(setPlayers).not.toHaveBeenCalled();
+    expect(setLoading).toHaveBeenLastCalledWith(false);
   });
 
   // ── Visibility edge cases ──

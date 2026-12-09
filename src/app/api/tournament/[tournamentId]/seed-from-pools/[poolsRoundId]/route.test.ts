@@ -6,7 +6,7 @@ import { updatePlayersBracketSeeding } from "@/database/newPlayer";
 import { getSession } from "@/helpers/getsession";
 import type { Player } from "@/types/Player";
 import type { MatchRow } from "@/types/MatchTypes";
-import { ALREADY_SEEDED } from "@/helpers/actionErrors";
+import { ALREADY_SEEDED, POOL_BOUTS_UNFENCED } from "@/helpers/actionErrors";
 
 vi.mock("@/database/getRounds", () => ({ getRounds: vi.fn() }));
 vi.mock("@/database/getTournamentPlayers", () => ({
@@ -48,14 +48,18 @@ function bout(
   };
 }
 
-function player(name: string, matches: MatchRow[]): Player {
+// The ranking tests fence against an "Opponent" outside the tournament, so
+// each fencer gets a pool of their own: nobody in it has bouts left to fence.
+// The "unfenced pool bouts" tests below build real pools.
+let poolId = 0;
+function player(name: string, matches: MatchRow[], pool_id: number | null = ++poolId): Player {
   return {
     player: {
       player_name: name,
       tournament_id: TID,
       bracket_match: null,
       bracket_seed: null,
-      pool_id: 1,
+      pool_id,
       withdrawn: false,
     },
     matches,
@@ -407,6 +411,68 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
     expect(body.find((p) => p.player.player_name === "NoShow")!.player).toMatchObject({
       bracket_match: null,
       bracket_seed: null,
+    });
+  });
+
+  describe("unfenced pool bouts", () => {
+    /** A pools-round bout between two fencers; p1 wins. */
+    const between = (p1: string, p2: string, roundId = POOLS_ROUND): MatchRow => ({
+      ...bout(p1, true, roundId),
+      player2: p2,
+    });
+    const pool = (names: string[], bouts: MatchRow[], pool_id: number | null = 1) =>
+      names.map((name) =>
+        player(name, bouts.filter((m) => m.player1 === name || m.player2 === name), pool_id),
+      );
+
+    it("refuses with 409 and lists the bouts still to fence, without writing", async () => {
+      vi.mocked(getTournamentPlayers).mockResolvedValue({
+        success: true,
+        value: pool(["A", "B", "C"], [between("A", "B")]),
+      });
+
+      const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: POOL_BOUTS_UNFENCED,
+        unfenced: [
+          ["A", "C"],
+          ["B", "C"],
+        ],
+      });
+      expect(updatePlayersBracketSeeding).not.toHaveBeenCalled();
+    });
+
+    it("doesn't count bouts from another round", async () => {
+      vi.mocked(getTournamentPlayers).mockResolvedValue({
+        success: true,
+        value: pool(["A", "B"], [between("A", "B", 4)]),
+      });
+
+      const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+      expect(response.status).toBe(409);
+      expect(updatePlayersBracketSeeding).not.toHaveBeenCalled();
+    });
+
+    it("seeds once every pool is complete, eliminating withdrawn fencers who didn't finish", async () => {
+      const wd = player("Wd", [between("Wd", "A")], 1);
+      wd.player.withdrawn = true;
+      vi.mocked(getTournamentPlayers).mockResolvedValue({
+        success: true,
+        value: [
+          ...pool(["A", "B", "C"], [between("A", "B"), between("A", "C"), between("B", "C")]),
+          wd,
+          ...pool(["D", "E"], [between("D", "E")], 2),
+        ],
+      });
+
+      const response = await POST(request(), params(`${TID}`, `${POOLS_ROUND}`));
+
+      expect(response.status).toBe(200);
+      const seeded = seededArg().map(([name]) => name);
+      expect(seeded.sort()).toEqual(["A", "B", "C", "D", "E"]);
     });
   });
 });

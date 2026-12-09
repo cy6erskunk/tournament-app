@@ -182,7 +182,9 @@
   "Brackets": {
     "selectseed": "Valige turniirilt mängu järjekord",
     "noRRtournamentsfound": "Turniire ei leitud",
-    "seedFromPools": "Paiguta eliminatsioonivoor grupivooru põhjal"
+    "seedFromPools": "Paiguta eliminatsioonivoor grupivooru põhjal",
+    "boutsUnfenced": "Kõik grupivooru matšid pole veel peetud: {bouts}. Märgi mängija, kes ei saa jätkata, katkestanuks.",
+    "seedFailed": "Paigutamine ebaõnnestus."
   },
   "BulkEntry": {
     "title": "DT Tulemuste Sisestus",
