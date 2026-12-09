@@ -21,19 +21,18 @@ describe("getPools", () => {
     vi.clearAllMocks();
   });
 
-  it("should return all pools for a tournament", async () => {
+  it("should return all pools for a tournament, in creation order", async () => {
     const mockPools = [
       { id: 1, tournament_id: 1, name: "Pool A" },
       { id: 2, tournament_id: 1, name: "Pool B" },
     ];
 
+    const orderBy = vi.fn().mockReturnValue({
+      execute: vi.fn().mockResolvedValue(mockPools),
+    });
     const selectFromMock = vi.fn().mockReturnValue({
       selectAll: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          orderBy: vi.fn().mockReturnValue({
-            execute: vi.fn().mockResolvedValue(mockPools),
-          }),
-        }),
+        where: vi.fn().mockReturnValue({ orderBy }),
       }),
     });
 
@@ -47,6 +46,8 @@ describe("getPools", () => {
       expect(result.value[0].name).toBe("Pool A");
       expect(result.value[1].name).toBe("Pool B");
     }
+    // By name, "Pool 10" would sort before "Pool 2"
+    expect(orderBy).toHaveBeenCalledWith("id", "asc");
   });
 
   it("should return empty array when no pools exist", async () => {

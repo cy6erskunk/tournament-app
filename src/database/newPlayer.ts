@@ -3,6 +3,7 @@ import { db } from "@/database/database";
 import { Result } from "@/types/result";
 import { TournamentPlayers } from "@/types/Kysely";
 import { Player } from "@/types/Player";
+import { ALREADY_SEEDED } from "@/helpers/actionErrors";
 
 // this function adds a new player to the players table
 export async function newPlayer(
@@ -95,14 +96,40 @@ export async function addPlayer(
   }
 }
 
+class AlreadySeeded extends Error {}
+
+/**
+ * Seeds a tournament's bracket: writes `bracket_match`/`bracket_seed` for the
+ * given players and clears them for every other player in the tournament, in
+ * one transaction. Refuses with `ALREADY_SEEDED` if any player already has a
+ * seed; the tournament's rows are locked first, so two concurrent requests
+ * can't both seed.
+ */
 export async function updatePlayersBracketSeeding(
+  tournamentId: number,
   players: Player[],
 ): Promise<Result<number, string>> {
-  const toUpdate = players.filter((p) => p && p.player.bracket_match !== null);
+  const toUpdate = players.filter((p) => p.player.bracket_match !== null);
   if (!toUpdate.length) return { success: true, value: 0 };
 
   try {
     await db.transaction().execute(async (trx) => {
+      const current = await trx
+        .selectFrom("tournament_players")
+        .select("bracket_seed")
+        .where("tournament_id", "=", tournamentId)
+        .forUpdate()
+        .execute();
+      if (current.some((row) => row.bracket_seed !== null)) {
+        throw new AlreadySeeded();
+      }
+
+      await trx
+        .updateTable("tournament_players")
+        .set({ bracket_match: null, bracket_seed: null })
+        .where("tournament_id", "=", tournamentId)
+        .execute();
+
       for (const player of toUpdate) {
         await trx
           .updateTable("tournament_players")
@@ -111,12 +138,15 @@ export async function updatePlayersBracketSeeding(
             bracket_seed: player.player.bracket_seed,
           })
           .where("player_name", "=", player.player.player_name)
-          .where("tournament_id", "=", player.player.tournament_id)
+          .where("tournament_id", "=", tournamentId)
           .execute();
       }
     });
     return { success: true, value: toUpdate.length };
-  } catch {
+  } catch (error) {
+    if (error instanceof AlreadySeeded) {
+      return { success: false, error: ALREADY_SEEDED };
+    }
     return { success: false, error: "Error updating player bracket seeding" };
   }
 }

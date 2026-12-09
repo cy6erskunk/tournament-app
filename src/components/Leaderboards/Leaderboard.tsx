@@ -190,9 +190,7 @@ const Leaderboard = () => {
   return (
     <div className="w-full md:w-2/3">
       <div className="my-2 text-4xl font-bold flex justify-between">
-        <span className={context.loading ? "invisible" : ""}>
-          {context.loading ? "Lorem ipsum" : context.tournament?.name}
-        </span>
+        <span>{context.tournament?.name}</span>
       </div>
       <LeaderboardTable players={allPlayers} />
     </div>

@@ -2,7 +2,9 @@ import { getTournamentPlayers } from "@/database/getTournamentPlayers";
 import { updatePlayersBracketSeeding } from "@/database/newPlayer";
 import { getRounds } from "@/database/getRounds";
 import { getSession } from "@/helpers/getsession";
-import { rankForPoolSeeding } from "@/helpers/poolSeeding";
+import { rankForPoolSeeding, unfencedPoolBouts } from "@/helpers/poolSeeding";
+import { assignSeeds } from "@/helpers/bracketSeeding";
+import { ALREADY_SEEDED, POOL_BOUTS_UNFENCED } from "@/helpers/actionErrors";
 import { Player } from "@/types/Player";
 
 type Params = {
@@ -11,40 +13,6 @@ type Params = {
     poolsRoundId: string;
   }>;
 };
-
-function seeding(players: Player[]) {
-  const participantsCount = players.length;
-  const rounds = Math.ceil(Math.log(participantsCount) / Math.log(2));
-
-  if (participantsCount < 2) {
-    return [];
-  }
-
-  let matches = [[1, 2]];
-
-  for (let round = 1; round < rounds; round++) {
-    const roundMatches: number[][] = [];
-    const sum = Math.pow(2, round + 1) + 1;
-
-    for (let i = 0; i < matches.length; i++) {
-      roundMatches.push([
-        changeIntoBye(matches[i][0], participantsCount),
-        changeIntoBye(sum - matches[i][0], participantsCount),
-      ]);
-      roundMatches.push([
-        changeIntoBye(sum - matches[i][1], participantsCount),
-        changeIntoBye(matches[i][1], participantsCount),
-      ]);
-    }
-    matches = roundMatches;
-  }
-
-  return matches;
-}
-
-function changeIntoBye(seed: number, playerCount: number) {
-  return seed <= playerCount ? seed : -1;
-}
 
 export async function POST(request: Request, { params }: Params) {
   const { tournamentId, poolsRoundId } = await params;
@@ -86,40 +54,36 @@ export async function POST(request: Request, { params }: Params) {
     return new Response(status.error, { status: 400 });
   }
 
-  // Win %, then hit index, then hits scored; remaining ties are drawn at
-  // random. Fencers with no bouts in the pools round are eliminated.
-  const playersWithPoolMatches: Player[] = rankForPoolSeeding(status.value, rid);
+  // Seeding again would reshuffle a bracket that may already be under way
+  if (status.value.some((p) => p.player.bracket_seed !== null)) {
+    return new Response(ALREADY_SEEDED, { status: 409 });
+  }
 
-  const seedPairs = seeding(playersWithPoolMatches);
-  if (seedPairs.length === 0) {
+  // Every fencer still in the competition must have fenced everyone in their
+  // pool first; a fencer who can't is marked withdrawn, and so eliminated
+  const unfenced = unfencedPoolBouts(status.value, rid);
+  if (unfenced.length) {
+    return Response.json({ error: POOL_BOUTS_UNFENCED, unfenced }, { status: 409 });
+  }
+
+  // Win %, then hit index, then hits scored; remaining ties are drawn at
+  // random. Withdrawn fencers are eliminated, and so is anyone left with no
+  // bouts in the pools round (only possible alone in a pool).
+  const ranked = rankForPoolSeeding(status.value, rid);
+  if (ranked.length < 2) {
     return new Response("Not enough players to seed", { status: 400 });
   }
+  const seededPlayers = assignSeeds(ranked).filter((p): p is Player => p !== null);
 
-  // Assign bracket_match and bracket_seed to each player in-memory
-  const seededPlayers: Player[] = seedPairs
-    .flatMap((seeds, i) => {
-      const p1 = playersWithPoolMatches[seeds[0] - 1] ?? null;
-      const p2 = playersWithPoolMatches[seeds[1] - 1] ?? null;
-
-      if (p1) {
-        p1.player.bracket_match = i + 1;
-        p1.player.bracket_seed = seeds[0];
-      }
-      if (p2) {
-        p2.player.bracket_match = i + 1;
-        p2.player.bracket_seed = seeds[1];
-      }
-
-      return [p1, p2];
-    })
-    .filter((p): p is Player => p !== null);
-
-  const updated = await updatePlayersBracketSeeding(seededPlayers);
+  const updated = await updatePlayersBracketSeeding(tid, seededPlayers);
   if (!updated.success) {
-    return new Response(updated.error, { status: 400 });
+    return new Response(updated.error, {
+      status: updated.error === ALREADY_SEEDED ? 409 : 400,
+    });
   }
 
-  // Apply updated bracket data to the full player list and return
+  // Apply the new bracket data to the full player list and return it; the
+  // fencers who weren't seeded have had their bracket fields cleared
   const bracketMap = new Map(
     seededPlayers.map((p) => [
       p.player.player_name,
@@ -129,10 +93,10 @@ export async function POST(request: Request, { params }: Params) {
 
   const result = status.value.map((p) => {
     const bracket = bracketMap.get(p.player.player_name);
-    if (bracket) {
-      return { ...p, player: { ...p.player, ...bracket } };
-    }
-    return p;
+    return {
+      ...p,
+      player: { ...p.player, ...(bracket ?? { bracket_match: null, bracket_seed: null }) },
+    };
   });
 
   return new Response(JSON.stringify(result), { status: 200 });

@@ -180,7 +180,9 @@
     "addPlayersFailed": "Vissa spelare kunde inte läggas till"
   },
   "Brackets": {
-    "seedFromPools": "Placera bracket från poolrunda"
+    "seedFromPools": "Placera elimineringsrundan utifrån poolrundan",
+    "boutsUnfenced": "Alla poolmatcher har inte fäktats än: {bouts}. Markera en spelare som inte kan fortsätta som utgått.",
+    "seedFailed": "Placeringen misslyckades."
   },
   "BulkEntry": {
     "title": "DT Resultatinmatning",

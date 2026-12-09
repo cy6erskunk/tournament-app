@@ -144,3 +144,43 @@ export function handleHook(input) {
   if (input.hook_event_name === "PostToolUse") return postToolUse(cwd, cmd);
   return { code: 0, stdout: "", stderr: "" };
 }
+
+// Could the command push or open a PR? A rough test on the raw text, for when
+// the input couldn't be handled properly: it errs towards yes.
+const MAYBE_SENDS = /\bgit\b[\s\S]*\bpush\b|\bgh\b[\s\S]*\bpr\b[\s\S]*\b(?:create|new)\b/;
+
+/**
+ * Handles the hook's raw stdin. If the input can't be parsed or handling it
+ * throws, the call is blocked (exit 2) when it might push or open a PR, so
+ * the guard fails closed; anything else, and every PostToolUse call, is let
+ * through, since blocking those would protect nothing.
+ * @param {string} raw
+ * @param {typeof handleHook} [handle]
+ * @returns {{ code: number, stdout: string, stderr: string }}
+ */
+export function handleHookInput(raw, handle = handleHook) {
+  let input;
+  try {
+    input = JSON.parse(raw || "{}");
+  } catch (err) {
+    return failed(raw, undefined, err);
+  }
+  try {
+    return handle(input);
+  } catch (err) {
+    return failed(input?.tool_input?.command ?? raw, input?.hook_event_name, err);
+  }
+}
+
+function failed(text, event, err) {
+  if (event === "PostToolUse" || !MAYBE_SENDS.test(String(text))) {
+    return { code: 0, stdout: "", stderr: "" };
+  }
+  return {
+    code: 2,
+    stdout: "",
+    stderr:
+      `pre-pr guard: blocked because the guard itself failed, so it couldn't check what ` +
+      `this command sends. Error: ${firstLine(err)}\n`,
+  };
+}

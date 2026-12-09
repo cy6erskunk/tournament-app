@@ -81,18 +81,17 @@ export class LeaderboardBuilder {
       });
     }
 
+    // Fencers level on the column stay in name order, whichever way it's sorted
     this.p.sort((a, b) => {
       const comparison = compareFunction(a, b);
-      return this.asc ? comparison : -comparison;
+      if (comparison !== 0) return this.asc ? comparison : -comparison;
+      return this.sortName(a, b);
     });
 
     return this.p;
   }
 
   private sortPercentage(a: Player, b: Player) {
-    if (a.matches.length < 2) return 1;
-    if (b.matches.length < 2) return -1;
-
     // Sort by win percentage
     const winA = winPercentage(a);
     const winB = winPercentage(b);
@@ -109,9 +108,6 @@ export class LeaderboardBuilder {
   }
 
   private sortWins(a: Player, b: Player) {
-    if (a.matches.length < 2) return 1;
-    if (b.matches.length < 2) return -1;
-
     // Sort by wins
     const winA = wins(a);
     const winB = wins(b);

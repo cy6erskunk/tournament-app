@@ -227,11 +227,19 @@ Seed the bracket of an elimination round from the results of a pools round in th
 
 **Logic**:
 1. Checks that `poolsRoundId` belongs to the tournament, is a `pools` round, and is the last pools round before an elimination round (the round right after it is `elimination`)
-2. Annuls all bouts of withdrawn fencers and leaves those fencers out, then ranks the remaining players across pools on that round's bouts only: win percentage, then hit index, then hits scored (all highest first); fencers still tied are ordered at random; fencers with no bouts in that pools round are eliminated (not seeded)
-3. Calculates bracket positions with proper bye handling
-4. Updates the existing `tournament_players` rows' `bracket_match` and `bracket_seed` (no inserts)
+2. Refuses if the tournament is already seeded (a fencer has a `bracket_seed`)
+3. Refuses until every fencer who hasn't withdrawn has fenced everyone in their pool in that round (fencers with no pool count as one group). A fencer who can't finish is marked withdrawn, which eliminates them. A fencer alone in their group has no bouts in the round and is eliminated too
+4. Annuls all bouts of withdrawn fencers and leaves those fencers out, then ranks the remaining players across pools on that round's bouts only: win percentage, then hit index, then hits scored (all highest first); fencers still tied are ordered at random
+5. Calculates bracket positions with proper bye handling
+6. In one transaction, after locking the tournament's rows: checks again that it isn't seeded, clears `bracket_match` and `bracket_seed` for every fencer in the tournament, then writes them for the seeded fencers (no inserts)
 
-**Errors** `400`: invalid ids, round not found or not a pools round, not directly followed by an elimination round, fewer than 2 fencers with bouts in the round, or a database failure
+**Errors**:
+- `400`: invalid ids, round not found or not a pools round, not directly followed by an elimination round, fewer than 2 fencers to seed, or a database failure
+- `409` `Tournament already seeded` (plain text), also when another request seeded it first
+- `409` with a JSON body when pool bouts are still to be fenced:
+  ```json
+  { "error": "Pool bouts not fenced yet", "unfenced": [["Alice", "Bob"]] }
+  ```
 
 **Response** `200`: The tournament's full player list with updated bracket fields
 
@@ -694,7 +702,7 @@ Retrieve QR code submission audit logs.
 
 **Response** `200`: Array of audit log entries
 
-**Note**: Currently a placeholder for future implementation.
+Each entry is a match submitted through the QR flow (`submitted_by_token` set), newest first: tournament, round, match number, players, hits, winner, submitter name and submission time.
 
 ---
 

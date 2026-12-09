@@ -107,7 +107,7 @@ One `elimination` round. When the elimination round follows a `pools` round in t
 
 ### Pools + Elimination (common club championship format)
 
-Run pool round(s) first, then seed an elimination bracket from the standings. Within one tournament, add a `pools` round followed by an `elimination` round; on the elimination round an admin clicks **Seed bracket from pools round** to seed the bracket from the most recent preceding pools round. Until then the bracket stays empty. Fencers from all pools are ranked together on that round's bouts: win %, then hit index, then hits scored; fencers still tied are seeded in random order. Fencers with no bouts in that pools round are eliminated, and so are withdrawn fencers (see below).
+Run pool round(s) first, then seed an elimination bracket from the standings. Within one tournament, add a `pools` round followed by an `elimination` round; on the elimination round an admin clicks **Seed bracket from pools round** to seed the bracket from the most recent preceding pools round. Until then the bracket stays empty. Fencers from all pools are ranked together on that round's bouts: win %, then hit index, then hits scored; fencers still tied are seeded in random order. The button refuses to seed until every fencer has fenced everyone in their pool, and lists the bouts still to fence; a fencer who can't finish is marked withdrawn, which eliminates them (see below). A fencer alone in their pool, or the only fencer without a pool, has no bouts and is eliminated too.
 
 ---
 
@@ -262,7 +262,7 @@ For entering many results at once:
    - **Index** — AO minus VO (net hit difference)
 3. Click column headers to sort by different criteria
 4. Top 3 positions are marked with trophy icons (gold, silver, bronze)
-5. Players with fewer than 2 matches appear grayed out
+5. Players level on the sorted column are listed by name
 
 ### Withdrawn Fencers
 
@@ -282,7 +282,7 @@ An admin can mark a fencer as withdrawn with **Mark as withdrawn**, next to the 
 1. Create a tournament with a `pools` round followed by an `elimination` round
 2. Fence the pools round
 3. As an admin, open the elimination round and click **Seed bracket from pools round** (shown until the bracket is seeded)
-4. Players are ranked on that pools round's bouts (win %, then hit index, then hits scored) and the bracket is generated with proper seeding (best players get byes and favorable draws)
+4. Players are ranked on that pools round's bouts (win %, then hit index, then hits scored; ties are drawn at random) and the bracket is generated with proper seeding (best players get byes and favorable draws)
 5. Bracket matches can then be entered normally
 
 ---
@@ -324,7 +324,7 @@ Manage the global player registry (independent of tournaments).
 
 **Location**: Admin → QR Audit
 
-View the history of QR code match submissions. (Currently a placeholder for future implementation.)
+View the history of QR code match submissions, newest first: tournament, round, match, players, score, winner, submitter and time. Filter by tournament or by submitter.
 
 ---
 

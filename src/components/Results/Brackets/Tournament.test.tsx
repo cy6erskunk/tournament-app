@@ -60,6 +60,8 @@ vi.mock("@/context/TournamentContext", () => ({
 const messages = {
   Brackets: {
     seedFromPools: "Seed bracket from pools round",
+    boutsUnfenced: "Not all pool bouts have been fenced yet: {bouts}.",
+    seedFailed: "Seeding failed.",
   },
   Leaderboard: {
     withdrawn: "Withdrawn",
@@ -438,6 +440,86 @@ describe("Brackets/Tournament — seed from pools round", () => {
     });
   });
 
+  it.each([
+    [
+      "lists the pool bouts still to fence",
+      409,
+      JSON.stringify({ error: "Pool bouts not fenced yet", unfenced: [["Alice", "Bob"], ["Bob", "Cid"]] }),
+      "Not all pool bouts have been fenced yet: Alice–Bob, Bob–Cid.",
+    ],
+    ["says seeding failed for any other refusal", 409, "Tournament already seeded", "Seeding failed."],
+    ["says seeding failed for a JSON body without bouts", 500, "null", "Seeding failed."],
+  ])("when seeding is refused, %s", async (_label, status, body, message) => {
+    const setPlayers = vi.fn();
+    const setLoading = vi.fn();
+    mockUseTournamentContext.mockReturnValue({
+      ...baseTournamentContext,
+      activeRound: 2,
+      rounds: [poolsRound, elimRound],
+      players: [aliceWithPoolMatch, bobWithPoolMatch],
+      setPlayers,
+      setLoading,
+    });
+    mockUseUserContext.mockReturnValue(adminUser);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status, text: vi.fn().mockResolvedValue(body) }),
+    );
+
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Tournament />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(screen.getByText("Seed bracket from pools round"));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(setPlayers).not.toHaveBeenCalled();
+    expect(setLoading).toHaveBeenLastCalledWith(false);
+  });
+
+  it("clears an earlier refusal when seeding is tried again", async () => {
+    mockUseTournamentContext.mockReturnValue({
+      ...baseTournamentContext,
+      activeRound: 2,
+      rounds: [poolsRound, elimRound],
+      players: [aliceWithPoolMatch, bobWithPoolMatch],
+      setPlayers: vi.fn(),
+      setLoading: vi.fn(),
+    });
+    mockUseUserContext.mockReturnValue(adminUser);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        text: vi.fn().mockResolvedValue(
+          JSON.stringify({ error: "Pool bouts not fenced yet", unfenced: [["Alice", "Bob"]] }),
+        ),
+      })
+      // The retry fails without a response: no stale reason stays on screen
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Tournament />
+      </NextIntlClientProvider>,
+    );
+    const button = screen.getByText("Seed bracket from pools round");
+
+    fireEvent.click(button);
+    await screen.findByRole("alert");
+
+    fireEvent.click(button);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    consoleError.mockRestore();
+  });
+
   // ── Visibility edge cases ──
 
   function renderSeedView(overrides: Record<string, unknown>) {
@@ -717,6 +799,35 @@ describe("Brackets/Tournament — withdrawn fencers", () => {
     unmount();
     renderBracket([fencer("Ann", 1, 1, true), fencer("Bea", 2, 2), fencer("Cid", 2, 3)]);
     expect(box(names("Ann")[0])).not.toContain("bg-green-500");
+  });
+
+  it("never draws an empty slot as the winner", () => {
+    // Ann has a bye in round 1 and waits for the Bea–Cid winner in round 2:
+    // only her round-1 box is green, not the empty boxes next to her
+    const { container } = renderBracket([fencer("Ann", 1, 1), fencer("Bea", 2, 2), fencer("Cid", 2, 3)]);
+    const green = container.querySelectorAll(".bg-green-500");
+    expect(green).toHaveLength(1);
+    expect(green[0]).toBe(names("Ann")[0].closest(".rounded-md"));
+  });
+
+  it("draws a bye after round 1 as a win, but not a slot still waiting for its opponent", () => {
+    // Ann withdrew with a round-1 bye, so Bea (who beat Cid) has a bye in
+    // round 2, then waits in round 3 for the other half of the bracket
+    const bc = bout(1, 2, "Bea", "Cid", "Bea");
+    renderBracket([
+      fencer("Ann", 1, 1, true),
+      fencer("Bea", 2, 4, false, [bc]),
+      fencer("Cid", 2, 5, false, [bc]),
+      fencer("Eli", 3, 2),
+      fencer("Fay", 3, 7),
+      fencer("Gus", 4, 3),
+      fencer("Hal", 4, 6),
+    ]);
+    const box = (el: HTMLElement) => el.closest(".rounded-md")!.className;
+    const [round1, round2, round3] = names("Bea");
+    expect(box(round1)).toContain("bg-green-500");
+    expect(box(round2)).toContain("bg-green-500");
+    expect(box(round3)).not.toContain("bg-green-500");
   });
 
   it("gives the next opponent a bye when both fencers of a bout have withdrawn", () => {

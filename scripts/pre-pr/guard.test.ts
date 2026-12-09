@@ -2,8 +2,11 @@
 // Runs the hook logic in-process against throwaway repos (a Node process per
 // check costs ~0.35s here), plus one spawn of each entry point.
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { handleHookInput } from "./guard.mjs";
 import { context, current, runCli, runHook, SHA, setupFeatureRepo, writeSummary } from "./__tests__/harness";
 import { gitEnv, makeRepo, type TestRepo } from "./__tests__/testRepo";
 
@@ -43,6 +46,68 @@ describe("entry points", () => {
     const bad = spawnSync(process.execPath, [cli, "nope"], { cwd: repo.dir, env: spawnEnv(), encoding: "utf8" });
     expect(bad.status).toBe(1);
     expect(bad.stderr).toContain("usage:");
+  });
+});
+
+describe("failing closed", () => {
+  const input = (command: string, event = "PreToolUse") =>
+    JSON.stringify({ hook_event_name: event, tool_name: "Bash", tool_input: { command }, cwd: repo.dir });
+  const boom = () => {
+    throw new Error("boom");
+  };
+
+  it.each(["git push origin x", "git -C sub push", "gh pr create --fill", "gh pr new", "gh -R o/r pr create"])(
+    "blocks %s when the guard throws",
+    (command) => {
+      const result = handleHookInput(input(command), boom);
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain("the guard itself failed");
+      expect(result.stderr).toContain("Error: boom");
+    },
+  );
+
+  it("lets other commands through when the guard throws", () => {
+    expect(handleHookInput(input("git status"), boom)).toEqual({ code: 0, stdout: "", stderr: "" });
+    expect(handleHookInput(input("gh pr view"), boom).code).toBe(0);
+  });
+
+  it("never blocks a PostToolUse call, which can't be stopped anyway", () => {
+    expect(handleHookInput(input("git push", "PostToolUse"), boom).code).toBe(0);
+  });
+
+  it("blocks malformed input that mentions a push, and lets other malformed input through", () => {
+    const pushed = handleHookInput('{"tool_input": {"command": "git push"');
+    expect(pushed.code).toBe(2);
+    expect(pushed.stderr).toContain("JSON");
+    expect(handleHookInput("not json").code).toBe(0);
+  });
+
+  it("passes well-formed input to the guard", () => {
+    expect(handleHookInput("", () => ({ code: 7, stdout: "o", stderr: "e" }))).toEqual({ code: 7, stdout: "o", stderr: "e" });
+    expect(handleHookInput(input("git status")).code).toBe(0);
+  });
+
+  it("the hook script blocks a push when the guard can't be loaded", () => {
+    // A copy of the hook whose relative import of guard.mjs finds nothing
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pre-pr-hook-"));
+    try {
+      const copy = path.join(dir, "a/b/hook.mjs");
+      fs.mkdirSync(path.dirname(copy), { recursive: true });
+      fs.copyFileSync(hook, copy);
+      const run = (stdin: string) => spawnSync(process.execPath, [copy], { input: stdin, encoding: "utf8" });
+
+      const push = run(input("git push"));
+      expect(push.status).toBe(2);
+      expect(push.stderr).toContain("the guard failed to load");
+      expect(run(input("gh pr create")).status).toBe(2);
+      // Flags between the words, as Claude often types them
+      expect(run(input("git -C sub push")).status).toBe(2);
+      expect(run(input("gh -R o/r pr create")).status).toBe(2);
+      expect(run(input("git status")).status).toBe(0);
+      expect(run(input("git push", "PostToolUse")).status).toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

@@ -93,7 +93,7 @@
     "withdrawn": "Keskeyttänyt",
     "markWithdrawn": "Merkitse keskeyttäneeksi",
     "reinstate": "Palauta kilpailuun",
-    "removeFailed": "Pelaajan {name} poistaminen epäonnistui. Yritä uudelleen.",
+    "removeFailed": "Ottelijan {name} poistaminen epäonnistui. Yritä uudelleen.",
     "sessionExpired": "Istunto on vanhentunut. Kirjaudu sisään uudelleen."
   },
   "Logout": {
@@ -180,7 +180,9 @@
     "addPlayersFailed": "Joitain pelaajia ei voitu lisätä"
   },
   "Brackets": {
-    "seedFromPools": "Laske sijoitukset poolikierroksesta"
+    "seedFromPools": "Laske sijoitukset poolikierroksesta",
+    "boutsUnfenced": "Kaikkia pooliotteluita ei ole vielä otelty: {bouts}. Merkitse keskeyttäneeksi ottelija, joka ei voi jatkaa.",
+    "seedFailed": "Sijoitusten laskeminen epäonnistui."
   },
   "BulkEntry": {
     "title": "DT Tulosten Syöttö",

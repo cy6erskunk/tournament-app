@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { hitsGiven, rankForPoolSeeding } from "./poolSeeding";
+import { hitsGiven } from "./bracketSeeding";
+import { rankForPoolSeeding, unfencedPoolBouts } from "./poolSeeding";
 import type { Player } from "@/types/Player";
 import type { MatchRow } from "@/types/MatchTypes";
 
@@ -137,5 +138,52 @@ describe("rankForPoolSeeding", () => {
     ranked[0].player.bracket_seed = 1;
     expect(input[0].matches).toHaveLength(2);
     expect(input[0].player.bracket_seed).toBeNull();
+  });
+});
+
+describe("unfencedPoolBouts", () => {
+  /** A bout between two fencers in `roundId`; p1 wins. */
+  const between = (p1: string, p2: string, roundId = POOLS): MatchRow => ({
+    ...bout(p1, 5, 2, roundId),
+    player2: p2,
+    winner: p1,
+  });
+  /** Fencers with their pool, given the tournament's bouts. */
+  const fencers = (pools: Record<string, number | null>, bouts: MatchRow[], withdrawn: string[] = []) =>
+    Object.entries(pools).map(([name, pool_id]) => ({
+      player: { ...player(name, []).player, pool_id, withdrawn: withdrawn.includes(name) },
+      matches: bouts.filter((m) => m.player1 === name || m.player2 === name),
+    }));
+
+  it("is empty when everyone in each pool has fenced everyone else", () => {
+    const all = [between("A", "B"), between("C", "A"), between("B", "C")];
+    expect(unfencedPoolBouts(fencers({ A: 1, B: 1, C: 1 }, all), POOLS)).toEqual([]);
+  });
+
+  it("lists each pair of pool-mates who haven't fenced each other, once", () => {
+    expect(unfencedPoolBouts(fencers({ A: 1, B: 1, C: 1 }, [between("A", "B")]), POOLS)).toEqual([
+      ["A", "C"],
+      ["B", "C"],
+    ]);
+  });
+
+  it("doesn't expect bouts between fencers in different pools", () => {
+    const bouts = [between("A", "B"), between("C", "D")];
+    expect(unfencedPoolBouts(fencers({ A: 1, B: 1, C: 2, D: 2 }, bouts), POOLS)).toEqual([]);
+  });
+
+  it("treats fencers with no pool as one group", () => {
+    expect(unfencedPoolBouts(fencers({ A: null, B: null, C: 1 }, []), POOLS)).toEqual([["A", "B"]]);
+  });
+
+  it("counts only bouts in the pools round", () => {
+    expect(unfencedPoolBouts(fencers({ A: 1, B: 1 }, [between("A", "B", OTHER)]), POOLS)).toEqual([
+      ["A", "B"],
+    ]);
+  });
+
+  it("never expects bouts from withdrawn fencers", () => {
+    const bouts = [between("A", "B")];
+    expect(unfencedPoolBouts(fencers({ A: 1, B: 1, Wd: 1 }, bouts, ["Wd"]), POOLS)).toEqual([]);
   });
 });

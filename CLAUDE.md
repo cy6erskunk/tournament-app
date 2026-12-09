@@ -71,11 +71,11 @@ npm run db:codegen             # Regenerate TypeScript types from schema
 ### Key Directory Structure
 
 - `/src/app/[locale]/`: Internationalized pages (en, fi, se, ee)
-- `/src/app/[locale]/admin/`: Admin panel pages (users, devices, qr-audit)
+- `/src/app/[locale]/admin/`: Admin panel pages (users, players, devices, qr-audit)
 - `/src/app/api/`: REST API endpoints for players, tournaments, matches, QR match integration
-- `/src/app/api/admin/`: Admin API endpoints for user and device management
+- `/src/app/api/admin/`: Admin API endpoints for users, players, devices and the QR audit log
 - `/src/components/`: React components organized by feature (Leaderboards, Results, Tournaments)
-- `/src/components/Admin/`: Admin-specific components (UserManagement, DeviceManagement, Modals)
+- `/src/components/Admin/`: Admin-specific components (UserManagement, PlayerManagement, DeviceManagement, QRAuditLog, Modals)
 - `/src/database/`: Database operation layer with individual service files. Plain server code marked `import "server-only"` (except `database.ts`, `migrator.ts` and `migrate-down.ts`, which run under plain Node for migrations): no `"use server"`, and no auth checks (callers must check)
 - `/src/actions/`: the **only** Server Actions (`"use server"`) in the app, for client components. Every action is a public HTTP endpoint, so each one must validate its arguments (zod) and check access first via `src/helpers/authorization.ts` (`requireSession`, `requireAdmin`, `requireTournamentAccess`). Client components import actions from here; from `/src/database/` they may only `import type`
 - `/src/context/`: React Context for global state (TournamentContext, UserContext)
@@ -177,7 +177,7 @@ Round-robin tournaments always have at least one pool. With two or more pools, e
 - **Auto-naming**: Pool names are auto-generated ("Pool 1", "Pool 2", …) — no name input required.
 - **Player assignment**: Each player in `tournament_players` has a `pool_id` FK. The "Add Player" form includes a pool dropdown for round-robin tournaments.
 - **Per-pool ranking**: with 2+ pools, `Leaderboard` and `LeaderboardSidebar` rank each pool separately with `LeaderboardBuilder` (players with no pool go in an "Unassigned" section); with one pool there is a single combined ranking.
-- **Seeding from pools**: an elimination round that follows a pools round is seeded only from the last pools round before it, and only when an admin clicks the button in `Brackets/Tournament.tsx` (shown while no player has a `bracket_seed`); until then the bracket is empty. The route only accepts a pools round directly followed by an elimination round. There is no seeding from another tournament. Seeding ranks all players across pools on that pools round's bouts only (`rankForPoolSeeding` in `src/helpers/poolSeeding.ts`): win percentage, then hit index, then hits scored (all highest first); fencers still tied are ordered at random; fencers with no bouts in that pools round are eliminated (not seeded).
+- **Seeding from pools**: an elimination round that follows a pools round is seeded only from the last pools round before it, and only when an admin clicks the button in `Brackets/Tournament.tsx` (shown while no player has a `bracket_seed`); until then the bracket is empty. The route only accepts a pools round directly followed by an elimination round. There is no seeding from another tournament. The route refuses (`409`) a tournament that is already seeded (any fencer has a `bracket_seed`), and checks this again under a row lock in the same transaction that writes the seeds, and clears the bracket fields of every fencer it doesn't seed. Seeding ranks all players across pools on that pools round's bouts only (`rankForPoolSeeding` in `src/helpers/poolSeeding.ts`): win percentage, then hit index, then hits scored (all highest first); fencers still tied are ordered at random (`rankForSeeding` in `src/helpers/bracketSeeding.ts`). Seeding is refused (`409`, listing the bouts) until every fencer who hasn't withdrawn has fenced everyone in their pool in that pools round (`unfencedPoolBouts`; fencers with no pool count as one group); a fencer who can't finish is marked withdrawn, which eliminates them. A fencer alone in their group has no bouts in that round and is eliminated too. The bracket view shows the bouts still to fence.
 - **Withdrawn fencers**: an admin marks a fencer withdrawn, reversibly (`tournament_players.withdrawn`, `setTournamentPlayerWithdrawn` action, `WithdrawButton` in round-robin rows and bracket bouts). A withdrawn fencer can't continue: they're left out of the match pickers, and `/api/matches` POST and `qr-match` generate/submit refuse their bouts (`409`). Seeding from pools annuls all their bouts for everyone and leaves them out (`annulWithdrawnBouts` in `src/helpers/withdrawal.ts`). The leaderboards annul the bouts of fencers who withdrew without a `bracket_seed` (`annulForStandings`), so they match the seeding; a fencer who withdrew after being seeded keeps their pools results. Withdrawn fencers are listed last with no rank. In the bracket, an unplayed bout against a withdrawn fencer is won by walkover (both withdrawn: nobody advances; a withdrawn fencer with a bye doesn't advance; either way the next opponent gets a bye); a bout already fenced stands.
 - **Pool-scoped match matrix**: Each pool's table shows only intra-pool opponent columns (via `poolPlayers` prop on `Player` component).
 - **Single-pool view**: When only one pool exists, the pool heading is hidden and the layout is identical to the original single-table view.
@@ -195,7 +195,9 @@ Round-robin tournaments always have at least one pool. With two or more pools, e
 - `src/components/addplayer.tsx` — shows pool dropdown for round-robin tournaments when adding a player
 - `src/components/Leaderboards/Leaderboard.tsx`, `LeaderboardSidebar.tsx` — one ranking per pool when 2+ pools exist
 - `src/app/api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]/route.ts` — POST seeds an elimination bracket from a pools round (admin)
-- `src/database/newPlayer.ts` — `updatePlayersBracketSeeding` writes `bracket_match`/`bracket_seed` on existing `tournament_players` rows
+- `src/database/newPlayer.ts` — `updatePlayersBracketSeeding` writes `bracket_match`/`bracket_seed` on existing `tournament_players` rows (refuses with `ALREADY_SEEDED` if the tournament is already seeded)
+- `src/helpers/poolSeeding.ts` — `rankForPoolSeeding`, `unfencedPoolBouts`
+- `src/helpers/bracketSeeding.ts` — `rankForSeeding`, `seedPairs`, `assignSeeds`, used by seed-from-pools
 - `migrations/012_add_withdrawn.ts` — adds `withdrawn` (default false) on `tournament_players`
 - `src/database/setPlayerWithdrawn.ts` — `setPlayerWithdrawn`, `getWithdrawnPlayers`
 - `src/helpers/withdrawal.ts` — `annulWithdrawnBouts`, `annulForStandings`, `withdrawnLast`
@@ -249,7 +251,7 @@ The QR match submission endpoint supports cross-origin requests with environment
 
 ### Overview
 
-The admin panel provides centralized management for users, devices, and audit logs. Access is restricted to users with the `admin` role.
+The admin panel provides centralized management for users, players, devices, and the QR submission audit log. Access is restricted to users with the `admin` role.
 
 ### Admin Sections
 
@@ -262,6 +264,13 @@ The admin panel provides centralized management for users, devices, and audit lo
 - **Components**: UserManagement, CreateUserModal, EditUserModal, DeleteUserModal
 - **API Endpoints**: `/api/admin/users` (GET, POST), `/api/admin/users/[username]` (GET, PATCH, DELETE)
 - **Database Functions**: `getAllUsers()`, `getUser()`, `createUser()`, `updateUserRole()`, `updateUserPassword()`, `deleteUser()`
+
+#### Player Management (`/admin/players`)
+
+- **Player list**: all players in the `players` table
+- **Create and rename**: add a player, or rename one (`renamePlayer`; bouts and tournament entries follow via `ON UPDATE CASCADE`)
+- **Components**: PlayerManagement, CreatePlayerModal, EditPlayerModal
+- **API Endpoints**: `/api/admin/players` (GET, POST), `/api/admin/players/[name]` (PATCH)
 
 #### Device Management (`/admin/devices`)
 
@@ -278,8 +287,11 @@ The admin panel provides centralized management for users, devices, and audit lo
 
 #### QR Audit (`/admin/qr-audit`)
 
-- **Status**: Placeholder for future implementation
-- **Planned Features**: View QR code submission history, filter by tournament/date/submitter, identify suspicious submissions
+- **Submission history**: matches submitted through the QR flow, newest first, with tournament, round, bout, players, score, winner, submitter and time
+- **Filters**: by tournament and by submitter (client-side)
+- **Components**: QRAuditLog
+- **API Endpoint**: `/api/admin/qr-audit` (GET)
+- **Database Function**: `getQRAuditLogs()` (matches with `submitted_by_token` set, joined with `submitter_devices`)
 
 ### Admin Architecture
 
@@ -298,7 +310,7 @@ The admin panel provides centralized management for users, devices, and audit lo
 
 Claude Code sessions in this repo must have every change reviewed before it leaves the machine. Shared config is committed under `.claude/` (personal overrides go in the gitignored `.claude/settings.local.json`).
 
-- **Hook** (`.claude/settings.json` → `.claude/hooks/pre-pr-guard.mjs`, logic in `scripts/pre-pr/guard.mjs`): blocks `git push` and `gh pr create` unless every branch they send has a review marker for its current diff. It checks the branches named in the push (`git push origin feat`, `--head` for `gh pr create`), or the checked-out branch when none is named, in the repo the command targets (`git -C <dir>`, or a preceding `cd <dir>`). Branch deletions are allowed; pushes whose commits can't be told from the command line (`--all`, `--mirror`, `--tags`, `git push origin :`) are blocked. After `git commit` it notes the change is unreviewed; after `gh pr create` it asks for the review comment to be posted. It only constrains Claude Code sessions and is not a security boundary.
+- **Hook** (`.claude/settings.json` → `.claude/hooks/pre-pr-guard.mjs`, logic in `scripts/pre-pr/guard.mjs`): blocks `git push` and `gh pr create` unless every branch they send has a review marker for its current diff. It checks the branches named in the push (`git push origin feat`, `--head` for `gh pr create`), or the checked-out branch when none is named, in the repo the command targets (`git -C <dir>`, or a preceding `cd <dir>`). Branch deletions are allowed; pushes whose commits can't be told from the command line (`--all`, `--mirror`, `--tags`, `git push origin :`) are blocked. If the guard itself fails (malformed input, an exception, or `guard.mjs` won't load), it blocks any command that looks like a push or `gh pr create`/`gh pr new` and lets the rest through. After `git commit` it notes the change is unreviewed; after `gh pr create` it asks for the review comment to be posted. It only constrains Claude Code sessions and is not a security boundary.
 - **Markers** (`.claude/reviews/<key>.md`, gitignored, shared by worktrees): the key is `git patch-id --stable` of `git diff $(git merge-base origin/main HEAD) HEAD`, so a clean rebase usually keeps it (the hook allows the push and reminds you to re-run tests on the new base), while a new commit or a conflict resolution that changes the diff needs a new review. Because the diff includes 3 lines of context, a clean rebase over upstream changes next to the branch's hunks also changes the key: that costs an extra review, never a missed one. `log.tsv` in the same directory logs every review and skip.
 - **Skill** (`.claude/skills/pre-pr/SKILL.md`): runs Stryker and `pr-facts` in a fresh worktree, then spawns reviewers (initial round: four parallel lenses — security, tests, runtime, docs & claims — plus a verification pass; follow-ups: one reviewer on the delta). Reviewers are read-only and must back every finding with evidence. The skill records the verdict and posts it to the PR as a collapsed comment. It never fixes findings.
 - **Stopping rule**: "recommended to merge" (no blocker/should-fix) ends the loop and remaining nits go into one follow-up issue; "changes required" means fix only blockers and should-fix items, then review the delta.
