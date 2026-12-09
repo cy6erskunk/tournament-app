@@ -221,6 +221,26 @@ describe('POST /api/matches', () => {
         expect(response.status).toBe(500);
         expect(addMatch).not.toHaveBeenCalled();
     });
+
+    it('returns 409 with a readable body on a unique violation', async () => {
+        vi.mocked(addMatch).mockResolvedValueOnce({
+            success: false,
+            error: { value: "These fencers already have a match in this round", code: 23505 },
+        });
+        const response = await adminPost();
+        expect(response.status).toBe(409);
+        expect(await response.text()).toBe("These fencers already have a match in this round");
+    });
+
+    it('returns 400 with a readable body on other insert errors', async () => {
+        vi.mocked(addMatch).mockResolvedValueOnce({
+            success: false,
+            error: { value: "The match could not be saved" },
+        });
+        const response = await adminPost();
+        expect(response.status).toBe(400);
+        expect(await response.text()).toBe("The match could not be saved");
+    });
 });
 
 describe('PUT /api/matches', () => {
@@ -291,5 +311,28 @@ describe('PUT /api/matches', () => {
             winner: "TEST"
         }));
     });
-});
 
+    const adminPut = () => {
+        vi.mocked(getSession).mockResolvedValue({
+            success: true,
+            value: { name: 'admin', role: 'admin' }
+        } as any);
+        return PUT(new Request('http://localhost/api/matches', {
+            method: 'PUT',
+            body: JSON.stringify({
+                match: 1, player1: "TEST", player1_hits: 5, player2: "TEST2",
+                player2_hits: 3, winner: "TEST", tournament_id: 2, round: 1
+            }),
+        }));
+    };
+
+    it('returns 400 with a readable body on update errors', async () => {
+        vi.mocked(updateMatch).mockResolvedValueOnce({
+            success: false,
+            error: { value: "The match could not be saved" },
+        });
+        const response = await adminPut();
+        expect(response.status).toBe(400);
+        expect(await response.text()).toBe("The match could not be saved");
+    });
+});

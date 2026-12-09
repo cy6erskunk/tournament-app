@@ -151,13 +151,6 @@ const EditMatch = ({ closeModal, player, opponent }: EditmatchProps) => {
         case 400:
           return alert(t("addmatchfailed"));
 
-        case 409:
-          return alert(
-            `${t("matchexists1")} (${formData.player1} & ${
-              formData.player2
-            }) ${t("matchexists2")}`
-          );
-
         default:
           return alert(t("unexpectederror"));
       }
