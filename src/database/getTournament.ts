@@ -3,8 +3,6 @@ import { Result } from "@/types/result";
 import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 import { db } from "./database";
 import Tournament from "@/types/Tournament";
-import { sql } from "kysely";
-import { TournamentPlayersCount } from "@/types/TournamentPlayersCount";
 
 export async function getTournament(
   name: string,
@@ -88,40 +86,6 @@ export async function getRecentTournaments(getOffset: number): Promise<
     }
 
     return { success: true, value: tournaments };
-  } catch (error) {
-    console.log(error);
-    return { success: false, error: "Could not fetch tournaments" };
-  }
-}
-
-// get all tournaments with players for brackets seeding (any format)
-export async function getTournamentsForSeeding(): Promise<
-  Result<TournamentPlayersCount[], string>
-> {
-  try {
-    const tournaments = await db
-      .selectFrom("tournaments")
-      .innerJoin(
-        "tournament_players",
-        "tournament_players.tournament_id",
-        "tournaments.id",
-      )
-      .select([
-        "tournaments.id",
-        "tournaments.name",
-        sql`count(tournament_players.player_name)`.as("playersCount"),
-      ])
-      .groupBy("tournaments.id")
-      .having((eb) => eb.fn.count("tournament_players.player_name"), ">", 0)
-      .limit(10)
-      .orderBy("tournaments.id desc")
-      .execute();
-
-    if (!tournaments.length) {
-      return { success: false, error: "No tournaments found" };
-    }
-
-    return { success: true, value: tournaments as TournamentPlayersCount[] };
   } catch (error) {
     console.log(error);
     return { success: false, error: "Could not fetch tournaments" };

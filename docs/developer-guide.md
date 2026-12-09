@@ -155,8 +155,8 @@ api/
 │       │       └── players/route.ts  # POST (assign player)
 │       ├── rounds/
 │       │   └── route.ts      # GET, POST, DELETE
-│       └── seed/
-│           └── [currentId]/route.ts  # GET
+│       └── seed-from-pools/
+│           └── [poolsRoundId]/route.ts  # POST
 ├── qr-match/
 │   ├── generate/route.ts    # POST
 │   └── submit/route.ts      # POST, OPTIONS (CORS)

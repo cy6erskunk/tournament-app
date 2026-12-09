@@ -215,28 +215,6 @@ Delete a tournament.
 
 ---
 
-### GET `/api/tournament/[tournamentId]/seed/[currentId]`
-
-Generate bracket seeding from a completed tournament's results.
-
-**Auth**: Admin required
-
-**URL Params**:
-- `tournamentId`: Source tournament (results to seed from)
-- `currentId`: Target bracket tournament
-
-Refuses (`400`) if any elimination round of the target tournament follows a `pools` round: such a bracket is seeded from its pools round (`seed-from-pools`).
-
-**Logic**:
-1. Fetches all players and matches from the source tournament
-2. Sorts players by win percentage (descending)
-3. Calculates bracket positions with proper bye handling
-4. Creates `tournament_players` entries with `bracket_match` and `bracket_seed`
-
-**Response** `200`: Array of seeded player pairs
-
----
-
 ### POST `/api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]`
 
 Seed the bracket of an elimination round from the results of a pools round in the same tournament.
