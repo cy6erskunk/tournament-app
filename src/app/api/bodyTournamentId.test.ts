@@ -72,16 +72,54 @@ const dbCalls = () => [
   db.selectFrom,
 ];
 
+// The first database call each route makes once the id is accepted
+const firstDbCall: Record<string, unknown> = {
+  addplayer: getTournamentWithId,
+  newplayer: getTournamentWithId,
+  removeplayer: removeTournamentPlayer,
+  "qr-match/generate": db.selectFrom,
+  "matches POST": getWithdrawnPlayers,
+  "matches PUT": updateMatch,
+  "matches DELETE": deleteMatch,
+};
+const firstDbArgs: Record<string, unknown[]> = {
+  addplayer: [7],
+  newplayer: [7],
+  removeplayer: [7, "A"],
+  "qr-match/generate": ["tournaments"],
+  "matches POST": [7, ["A", "B"]],
+  "matches PUT": [expect.objectContaining({ tournament_id: 7 })],
+  "matches DELETE": [expect.objectContaining({ tournament_id: 7 })],
+};
+
 describe("tournament id in the request body", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Stop each route at its first database call
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: false,
+      error: "Tournament not found",
+    });
+    vi.mocked(removeTournamentPlayer).mockResolvedValue({
+      success: false,
+      error: "No players deleted",
+    });
+    vi.mocked(db.selectFrom).mockReturnValue({
+      select: () => ({ where: () => ({ executeTakeFirst: async () => undefined }) }),
+    } as any);
+    vi.mocked(getWithdrawnPlayers).mockResolvedValue({ success: false, error: "db" });
+    vi.mocked(updateMatch).mockResolvedValue({
+      success: false,
+      error: { value: "db" },
+    } as any);
+    vi.mocked(deleteMatch).mockResolvedValue({ success: false, error: "db" } as any);
     vi.mocked(getSession).mockResolvedValue({
       success: true,
       value: { name: "admin", role: "admin" },
     });
   });
 
-  describe.each(routes)("%s", (_name, call) => {
+  describe.each(routes)("%s", (name, call) => {
     it.each(INVALID_BODY_IDS)("returns 400 for tournament id %j", async (id) => {
       const response = await call(id);
 
@@ -90,6 +128,13 @@ describe("tournament id in the request body", () => {
       for (const fn of dbCalls()) {
         expect(fn).not.toHaveBeenCalled();
       }
+    });
+
+    it("passes a valid tournament id on to the database layer", async () => {
+      const response = await call(7);
+
+      expect(await response.text()).not.toBe("Invalid tournament ID");
+      expect(firstDbCall[name]).toHaveBeenCalledWith(...firstDbArgs[name]);
     });
 
     it("returns 400 when the tournament id is missing", async () => {
