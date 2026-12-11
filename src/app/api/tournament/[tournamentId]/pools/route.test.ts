@@ -235,6 +235,24 @@ describe("POST /api/tournament/[tournamentId]/pools", () => {
     expect(createPool).not.toHaveBeenCalled();
   });
 
+  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+    "should return 400 for malformed tournament ID %j",
+    async (id) => {
+      (getSession as any).mockResolvedValue({
+        success: true,
+        value: { role: "admin" },
+      });
+
+      const response = await POST(makeRequest("POST", { name: "Pool A" }), {
+        params: makeParams(id),
+      });
+
+      expect(response.status).toBe(400);
+      expect(getPools).not.toHaveBeenCalled();
+      expect(createPool).not.toHaveBeenCalled();
+    },
+  );
+
   it("should return 500 when pool creation fails", async () => {
     (getSession as any).mockResolvedValue({
       success: true,
@@ -333,6 +351,24 @@ describe("DELETE /api/tournament/[tournamentId]/pools", () => {
     expect(response.status).toBe(400);
     expect(deletePool).not.toHaveBeenCalled();
   });
+
+  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+    "should return 400 for malformed tournament ID %j",
+    async (id) => {
+      (getSession as any).mockResolvedValue({
+        success: true,
+        value: { role: "admin" },
+      });
+
+      const response = await DELETE(makeRequest("DELETE", { poolId: 1 }), {
+        params: makeParams(id),
+      });
+
+      expect(response.status).toBe(400);
+      expect(getPools).not.toHaveBeenCalled();
+      expect(deletePool).not.toHaveBeenCalled();
+    },
+  );
 
   it("should return 500 when deletion fails", async () => {
     (getSession as any).mockResolvedValue({

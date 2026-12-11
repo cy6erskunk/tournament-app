@@ -121,6 +121,7 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
 
   it.each([
     ["abc", `${POOLS_ROUND}`],
+    ...(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"].map((tid) => [tid, `${POOLS_ROUND}`])),
     [`${TID}`, "1.5"],
   ])("returns 400 for invalid ids (%s, %s)", async (tid, rid) => {
     const response = await POST(request(), params(tid, rid));

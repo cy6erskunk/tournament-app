@@ -134,6 +134,25 @@ describe("POST /api/tournament/[tournamentId]/pools/[poolId]/players", () => {
     expect(assignPlayerToPool).not.toHaveBeenCalled();
   });
 
+  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+    "should return 400 for malformed tournament ID %j",
+    async (id) => {
+      (getSession as any).mockResolvedValue({
+        success: true,
+        value: { role: "admin" },
+      });
+
+      const response = await POST(
+        makeRequest("POST", { playerName: "Alice" }),
+        { params: makeParams(id, "2") },
+      );
+
+      expect(response.status).toBe(400);
+      expect(getPools).not.toHaveBeenCalled();
+      expect(assignPlayerToPool).not.toHaveBeenCalled();
+    },
+  );
+
   it("should return 500 when assignment fails", async () => {
     (getSession as any).mockResolvedValue({
       success: true,

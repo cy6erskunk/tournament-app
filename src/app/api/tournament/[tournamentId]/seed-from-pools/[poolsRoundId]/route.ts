@@ -6,6 +6,7 @@ import { rankForPoolSeeding, unfencedPoolBouts } from "@/helpers/poolSeeding";
 import { assignSeeds } from "@/helpers/bracketSeeding";
 import { ALREADY_SEEDED, POOL_BOUTS_UNFENCED } from "@/helpers/actionErrors";
 import { Player } from "@/types/Player";
+import { parseTournamentIdParam } from "@/helpers/tournamentId";
 
 type Params = {
   params: Promise<{
@@ -22,10 +23,10 @@ export async function POST(request: Request, { params }: Params) {
     return new Response("Unauthorized access", { status: 403 });
   }
 
-  const tid = Number(tournamentId);
+  const tid = parseTournamentIdParam(tournamentId);
   const rid = Number(poolsRoundId);
 
-  if (!Number.isSafeInteger(tid) || !Number.isSafeInteger(rid)) {
+  if (tid === null || !Number.isSafeInteger(rid)) {
     return new Response("Invalid parameters", { status: 400 });
   }
 

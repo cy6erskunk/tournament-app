@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { GET } from "./route";
-import { getRounds } from "@/database/getRounds";
+import { GET, POST, DELETE } from "./route";
+import { getRounds, createRoundNext, deleteRound } from "@/database/getRounds";
+import { getSession } from "@/helpers/getsession";
 import { requireTournamentAccess } from "@/helpers/authorization";
 import { TOURNAMENT_NOT_FOUND, UNAUTHORIZED } from "@/helpers/actionErrors";
 
@@ -89,6 +90,49 @@ describe("GET /api/tournament/[tournamentId]/rounds", () => {
 
       expect(response.status).toBe(400);
       expect(requireTournamentAccess).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("POST/DELETE /api/tournament/[tournamentId]/rounds", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getSession).mockResolvedValue({
+      success: true,
+      value: { name: "admin", role: "admin" },
+    });
+  });
+
+  const jsonRequest = (method: string, body: object) =>
+    new Request("http://localhost/api/tournament/7/rounds", {
+      method,
+      body: JSON.stringify(body),
+    });
+
+  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+    "POST returns 400 for invalid tournament id %j",
+    async (id) => {
+      const response = await POST(
+        jsonRequest("POST", { type: "pools" }),
+        makeParams(id),
+      );
+
+      expect(response.status).toBe(400);
+      expect(createRoundNext).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+    "DELETE returns 400 for invalid tournament id %j",
+    async (id) => {
+      const response = await DELETE(
+        jsonRequest("DELETE", { roundId: 1 }),
+        makeParams(id),
+      );
+
+      expect(response.status).toBe(400);
+      expect(getRounds).not.toHaveBeenCalled();
+      expect(deleteRound).not.toHaveBeenCalled();
     },
   );
 });

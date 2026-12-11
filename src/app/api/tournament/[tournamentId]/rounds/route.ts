@@ -61,9 +61,9 @@ export async function POST(
   }
 
   const { tournamentId } = await params;
-  const id = Number(tournamentId);
+  const id = parseTournamentIdParam(tournamentId);
 
-  if (isNaN(id)) {
+  if (id === null) {
     return new Response("Invalid tournament ID", { status: 400 });
   }
 
@@ -107,9 +107,9 @@ export async function DELETE(
   }
 
   const { tournamentId } = await params;
-  const tournId = Number(tournamentId);
+  const tournId = parseTournamentIdParam(tournamentId);
 
-  if (isNaN(tournId)) {
+  if (tournId === null) {
     return new Response("Invalid tournament ID", { status: 400 });
   }
 

@@ -2,6 +2,7 @@ import { getTournamentWithId } from "@/database/getTournament";
 import { newPlayer, addPlayer } from "@/database/newPlayer";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
+import { parseTournamentIdParam } from "@/helpers/tournamentId";
 
 export async function POST(
   request: Request,
@@ -16,8 +17,8 @@ export async function POST(
   }
 
   const { tournamentId } = await params;
-  const id = Number(tournamentId);
-  if (!Number.isSafeInteger(id) || id <= 0) {
+  const id = parseTournamentIdParam(tournamentId);
+  if (id === null) {
     return new Response("Invalid tournament id", { status: 400 });
   }
 

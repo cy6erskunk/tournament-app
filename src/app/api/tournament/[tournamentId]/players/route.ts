@@ -1,5 +1,6 @@
 import { getTournamentPlayers } from "@/database/getTournamentPlayers";
 import { getSession } from "@/helpers/getsession";
+import { parseTournamentIdParam } from "@/helpers/tournamentId";
 
 type Params = {
   params: Promise<{
@@ -23,19 +24,9 @@ export async function GET(request: Request, { params }: Params) {
     });
   }
 
-  if (
-    !tournamentId ||
-    Array.isArray(tournamentId) ||
-    tournamentId == ""
-  ) {
-    return new Response(`Error fetching tournament players`, {
-      status: 400,
-    });
-  }
+  const tid = parseTournamentIdParam(tournamentId);
 
-  const tid = Number(tournamentId);
-
-  if (!Number.isSafeInteger(tid)) {
+  if (tid === null) {
     return new Response(`Error fetching tournament players`, {
       status: 400,
     });
