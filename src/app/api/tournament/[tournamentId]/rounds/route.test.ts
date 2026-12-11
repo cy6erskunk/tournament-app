@@ -109,6 +109,38 @@ describe("POST/DELETE /api/tournament/[tournamentId]/rounds", () => {
       body: JSON.stringify(body),
     });
 
+  it("POST creates a round for a valid tournament id", async () => {
+    vi.mocked(createRoundNext).mockResolvedValue({
+      success: true,
+      value: { id: 3 } as any,
+    });
+
+    const response = await POST(
+      jsonRequest("POST", { type: "pools" }),
+      makeParams("7"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(createRoundNext).toHaveBeenCalledWith(7, "pools");
+  });
+
+  it("DELETE deletes a round for a valid tournament id", async () => {
+    vi.mocked(getRounds).mockResolvedValue({
+      success: true,
+      value: [{ id: 1 }] as any,
+    });
+    vi.mocked(deleteRound).mockResolvedValue({ success: true } as any);
+
+    const response = await DELETE(
+      jsonRequest("DELETE", { roundId: 1 }),
+      makeParams("7"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(getRounds).toHaveBeenCalledWith(7);
+    expect(deleteRound).toHaveBeenCalledWith(1, 7);
+  });
+
   it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
     "POST returns 400 for invalid tournament id %j",
     async (id) => {
