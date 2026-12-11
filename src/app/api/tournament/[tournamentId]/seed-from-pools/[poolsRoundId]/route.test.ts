@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { INVALID_ID_PARAMS } from "@/helpers/invalidIds";
+import { INVALID_ID_PARAMS } from "@/helpers/__tests__/invalidIds";
 import { POST } from "./route";
 import { getRounds } from "@/database/getRounds";
 import { getTournamentPlayers } from "@/database/getTournamentPlayers";

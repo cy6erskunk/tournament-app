@@ -43,7 +43,7 @@ Create a new player and add them to a tournament.
 }
 ```
 
-**Errors**: `400` invalid body or tournament id, `401` no session, `403` not admin, `500` missing name
+**Errors**: `400` invalid tournament id or the tournament lookup failed, `401` no session, `403` not admin, `422` unparseable body, `500` missing name
 
 ---
 
