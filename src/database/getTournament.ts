@@ -25,28 +25,6 @@ export async function getTournamentWithId(
   }
 }
 
-// get tournament with Date
-export async function getTournamentToday(
-  dateToday: Date,
-): Promise<Result<Tournament, string>> {
-  try {
-    const tournament = await db
-      .selectFrom("tournaments")
-      .selectAll()
-      .where("date", "=", dateToday)
-      .executeTakeFirst()
-
-    if (!tournament) {
-      return { success: false, error: "No tournament found" };
-    }
-
-    return { success: true, value: tournament };
-  } catch (error) {
-    console.log(error);
-    return { success: false, error: "Could not fetch tournament players" };
-  }
-}
-
 // get recent tournaments
 export async function getRecentTournaments(getOffset: number): Promise<
   Result<Tournament[], string>
