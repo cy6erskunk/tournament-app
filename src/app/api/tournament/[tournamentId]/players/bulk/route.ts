@@ -2,6 +2,7 @@ import { getTournamentWithId } from "@/database/getTournament";
 import { newPlayer, addPlayer } from "@/database/newPlayer";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
+import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 
 export async function POST(
   request: Request,
@@ -23,7 +24,8 @@ export async function POST(
 
   const tournamentResult = await getTournamentWithId(id);
   if (!tournamentResult.success) {
-    return new Response(tournamentResult.error, { status: 404 });
+    const status = tournamentResult.error === TOURNAMENT_NOT_FOUND ? 404 : 500;
+    return new Response(tournamentResult.error, { status });
   }
 
   const json = await request.text();
