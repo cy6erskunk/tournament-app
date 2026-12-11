@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { INVALID_ID_PARAMS } from "@/helpers/invalidIds";
 import { GET, POST, DELETE } from "./route";
 import { getRounds, createRoundNext, deleteRound } from "@/database/getRounds";
 import { getSession } from "@/helpers/getsession";
@@ -83,13 +84,15 @@ describe("GET /api/tournament/[tournamentId]/rounds", () => {
     expect(getRounds).not.toHaveBeenCalled();
   });
 
-  it.each(["abc", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+  it.each(["abc", ...INVALID_ID_PARAMS])(
     "returns 400 for invalid tournament id %j",
     async (id) => {
       const response = await GET(request(), makeParams(id));
 
       expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
       expect(requireTournamentAccess).not.toHaveBeenCalled();
+      expect(getRounds).not.toHaveBeenCalled();
     },
   );
 });
@@ -141,7 +144,7 @@ describe("POST/DELETE /api/tournament/[tournamentId]/rounds", () => {
     expect(deleteRound).toHaveBeenCalledWith(1, 7);
   });
 
-  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+  it.each(INVALID_ID_PARAMS)(
     "POST returns 400 for invalid tournament id %j",
     async (id) => {
       const response = await POST(
@@ -150,11 +153,12 @@ describe("POST/DELETE /api/tournament/[tournamentId]/rounds", () => {
       );
 
       expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
       expect(createRoundNext).not.toHaveBeenCalled();
     },
   );
 
-  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+  it.each(INVALID_ID_PARAMS)(
     "DELETE returns 400 for invalid tournament id %j",
     async (id) => {
       const response = await DELETE(
@@ -163,6 +167,7 @@ describe("POST/DELETE /api/tournament/[tournamentId]/rounds", () => {
       );
 
       expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
       expect(getRounds).not.toHaveBeenCalled();
       expect(deleteRound).not.toHaveBeenCalled();
     },

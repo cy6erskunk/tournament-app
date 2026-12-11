@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { INVALID_ID_PARAMS } from "@/helpers/invalidIds";
 import { GET } from "./route";
 import { getTournamentPlayers } from "@/database/getTournamentPlayers";
 import { getSession } from "@/helpers/getsession";
@@ -37,12 +38,34 @@ describe("GET /api/tournament/[tournamentId]/players", () => {
     expect(getTournamentPlayers).toHaveBeenCalledWith(7);
   });
 
-  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+  it("returns 403 for an anonymous request", async () => {
+    vi.mocked(getSession).mockResolvedValue({ success: false } as any);
+
+    const response = await GET(request(), makeParams("7"));
+
+    expect(response.status).toBe(403);
+    expect(getTournamentPlayers).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 for a non-admin user", async () => {
+    vi.mocked(getSession).mockResolvedValue({
+      success: true,
+      value: { name: "user", role: "user" },
+    });
+
+    const response = await GET(request(), makeParams("7"));
+
+    expect(response.status).toBe(403);
+    expect(getTournamentPlayers).not.toHaveBeenCalled();
+  });
+
+  it.each(INVALID_ID_PARAMS)(
     "returns 400 for invalid tournament id %j",
     async (id) => {
       const response = await GET(request(), makeParams(id));
 
       expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
       expect(getTournamentPlayers).not.toHaveBeenCalled();
     },
   );

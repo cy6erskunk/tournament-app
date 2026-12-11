@@ -2,6 +2,7 @@ import { getTournamentWithId } from "@/database/getTournament";
 import { newPlayer, addPlayer } from "@/database/newPlayer";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
+import { isTournamentId } from "@/helpers/tournamentId";
 
 type PlayerData = {
   name: string;
@@ -37,10 +38,8 @@ export async function POST(request: Request) {
     });
   }
 
-  if (!data.value.tournamentId) {
-    return Response.json("Tournament must be set", {
-      status: 500,
-    });
+  if (!isTournamentId(data.value.tournamentId)) {
+    return new Response("Invalid tournament ID", { status: 400 });
   }
 
   const tournamentResult = await getTournamentWithId(data.value.tournamentId);

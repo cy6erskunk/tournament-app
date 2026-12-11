@@ -1,7 +1,7 @@
 import { assignPlayerToPool, getPools } from "@/database/getPools";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
-import { parseTournamentIdParam } from "@/helpers/tournamentId";
+import { parseIdParam, parseTournamentIdParam } from "@/helpers/tournamentId";
 
 type AssignPlayerData = {
   playerName: string;
@@ -23,9 +23,10 @@ export async function POST(
 
   const { tournamentId, poolId } = await params;
   const tournId = parseTournamentIdParam(tournamentId);
-  const pId = Number(poolId);
+  // poolId 0 unassigns the player
+  const pId = poolId === "0" ? 0 : parseIdParam(poolId);
 
-  if (tournId === null || isNaN(pId)) {
+  if (tournId === null || pId === null) {
     return new Response("Invalid tournament ID or pool ID", { status: 400 });
   }
 

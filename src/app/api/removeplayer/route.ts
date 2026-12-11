@@ -1,6 +1,7 @@
 import { removeTournamentPlayer } from "@/database/removeTournamentPlayer"
 import { getSession } from "@/helpers/getsession"
 import { jsonParser } from "@/helpers/jsonParser"
+import { isTournamentId } from "@/helpers/tournamentId"
 
 export type PlayerData = {
   name: string,
@@ -36,10 +37,8 @@ export async function POST(request: Request) {
     });
   }
 
-  if (!data.value.tournamentId) {
-    return new Response("Tournament must be set", {
-      status: 500
-    });
+  if (!isTournamentId(data.value.tournamentId)) {
+    return new Response("Invalid tournament ID", { status: 400 });
   }
 
   // get tournament id for matches table

@@ -27,9 +27,7 @@ export async function GET(request: Request, { params }: Params) {
   const tid = parseTournamentIdParam(tournamentId);
 
   if (tid === null) {
-    return new Response(`Error fetching tournament players`, {
-      status: 400,
-    });
+    return new Response("Invalid tournament ID", { status: 400 });
   }
 
   const status = await getTournamentPlayers(tid);

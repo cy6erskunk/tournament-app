@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { INVALID_ID_PARAMS } from "@/helpers/invalidIds";
 import { POST } from "./route";
 import { assignPlayerToPool, getPools } from "@/database/getPools";
 import { getSession } from "@/helpers/getsession";
@@ -47,6 +48,22 @@ describe("POST /api/tournament/[tournamentId]/pools/[poolId]/players", () => {
 
     expect(response.status).toBe(200);
     expect(assignPlayerToPool).toHaveBeenCalledWith("Alice", 1, 2);
+  });
+
+  it("should unassign the player when pool ID is 0", async () => {
+    (getSession as any).mockResolvedValue({
+      success: true,
+      value: { role: "admin" },
+    });
+    (assignPlayerToPool as any).mockResolvedValue({ success: true, value: undefined });
+
+    const response = await POST(makeRequest("POST", { playerName: "Alice" }), {
+      params: makeParams("1", "0"),
+    });
+
+    expect(response.status).toBe(200);
+    expect(getPools).not.toHaveBeenCalled();
+    expect(assignPlayerToPool).toHaveBeenCalledWith("Alice", 1, null);
   });
 
   it("should return 404 when pool does not belong to tournament", async () => {
@@ -134,7 +151,7 @@ describe("POST /api/tournament/[tournamentId]/pools/[poolId]/players", () => {
     expect(assignPlayerToPool).not.toHaveBeenCalled();
   });
 
-  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+  it.each(INVALID_ID_PARAMS)(
     "should return 400 for malformed tournament ID %j",
     async (id) => {
       (getSession as any).mockResolvedValue({
@@ -148,6 +165,28 @@ describe("POST /api/tournament/[tournamentId]/pools/[poolId]/players", () => {
       );
 
       expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID or pool ID");
+      expect(getPools).not.toHaveBeenCalled();
+      expect(assignPlayerToPool).not.toHaveBeenCalled();
+    },
+  );
+
+  // "0" is allowed: it unassigns the player
+  it.each(INVALID_ID_PARAMS.filter((id) => id !== "0"))(
+    "should return 400 for malformed pool ID %j",
+    async (poolId) => {
+      (getSession as any).mockResolvedValue({
+        success: true,
+        value: { role: "admin" },
+      });
+
+      const response = await POST(
+        makeRequest("POST", { playerName: "Alice" }),
+        { params: makeParams("1", poolId) },
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID or pool ID");
       expect(getPools).not.toHaveBeenCalled();
       expect(assignPlayerToPool).not.toHaveBeenCalled();
     },

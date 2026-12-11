@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { INVALID_ID_PARAMS } from "@/helpers/invalidIds";
 import Page from "./page";
 import { getTournamentWithId } from "@/database/getTournament";
 import { getSession } from "@/helpers/getsession";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
@@ -57,7 +59,7 @@ describe("tournament page", () => {
     expect(notFound).not.toHaveBeenCalled();
   });
 
-  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+  it.each(INVALID_ID_PARAMS)(
     "calls notFound() for invalid tournament id %j without a lookup",
     async (id) => {
       await expect(Page(props(id))).rejects.toThrow("NEXT_NOT_FOUND");
@@ -66,4 +68,44 @@ describe("tournament page", () => {
       expect(getTournamentWithId).not.toHaveBeenCalled();
     },
   );
+
+  describe("signed out", () => {
+    beforeEach(() => {
+      vi.mocked(getSession).mockResolvedValue({ success: false } as any);
+    });
+
+    it("renders a tournament with public results", async () => {
+      await Page(props("7"));
+
+      expect(redirect).not.toHaveBeenCalled();
+      expect(notFound).not.toHaveBeenCalled();
+    });
+
+    it("redirects away from a tournament without public results", async () => {
+      vi.mocked(getTournamentWithId).mockResolvedValue({
+        success: true,
+        value: { id: 7, name: "Cup", public_results: false } as any,
+      });
+
+      await expect(Page(props("7"))).rejects.toThrow("NEXT_REDIRECT");
+      expect(redirect).toHaveBeenCalledWith("/");
+    });
+
+    it("redirects, not notFound, when the tournament doesn't exist", async () => {
+      vi.mocked(getTournamentWithId).mockResolvedValue({
+        success: false,
+        error: TOURNAMENT_NOT_FOUND,
+      });
+
+      await expect(Page(props("7"))).rejects.toThrow("NEXT_REDIRECT");
+      expect(redirect).toHaveBeenCalledWith("/");
+      expect(notFound).not.toHaveBeenCalled();
+    });
+
+    it("calls notFound() for a malformed id, without a lookup", async () => {
+      await expect(Page(props("1e3"))).rejects.toThrow("NEXT_NOT_FOUND");
+      expect(getTournamentWithId).not.toHaveBeenCalled();
+      expect(redirect).not.toHaveBeenCalled();
+    });
+  });
 });

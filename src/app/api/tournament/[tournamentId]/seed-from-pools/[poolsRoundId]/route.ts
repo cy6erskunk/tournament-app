@@ -6,7 +6,7 @@ import { rankForPoolSeeding, unfencedPoolBouts } from "@/helpers/poolSeeding";
 import { assignSeeds } from "@/helpers/bracketSeeding";
 import { ALREADY_SEEDED, POOL_BOUTS_UNFENCED } from "@/helpers/actionErrors";
 import { Player } from "@/types/Player";
-import { parseTournamentIdParam } from "@/helpers/tournamentId";
+import { parseIdParam, parseTournamentIdParam } from "@/helpers/tournamentId";
 
 type Params = {
   params: Promise<{
@@ -24,9 +24,9 @@ export async function POST(request: Request, { params }: Params) {
   }
 
   const tid = parseTournamentIdParam(tournamentId);
-  const rid = Number(poolsRoundId);
+  const rid = parseIdParam(poolsRoundId);
 
-  if (tid === null || !Number.isSafeInteger(rid)) {
+  if (tid === null || rid === null) {
     return new Response("Invalid parameters", { status: 400 });
   }
 

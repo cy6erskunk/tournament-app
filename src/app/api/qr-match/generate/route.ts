@@ -2,6 +2,7 @@ import { addQRMatch } from "@/database/addQRMatch";
 import { generateQRMatchData } from "@/helpers/generateMatchId";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
+import { isTournamentId } from "@/helpers/tournamentId";
 import { db } from "@/database/database";
 import { getWithdrawnPlayers } from "@/database/setPlayerWithdrawn";
 
@@ -37,6 +38,10 @@ export async function POST(request: Request) {
   }
 
   const { player1, player2, tournamentId, match, round_id = null } = data.value;
+
+  if (!isTournamentId(tournamentId)) {
+    return new Response("Invalid tournament ID", { status: 400 });
+  }
 
   // Fetch tournament settings to check if submitter identity is required
   const tournament = await db

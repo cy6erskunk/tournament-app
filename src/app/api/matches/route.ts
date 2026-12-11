@@ -4,6 +4,7 @@ import { updateMatch } from "@/database/updateMatch";
 import { getWithdrawnPlayers } from "@/database/setPlayerWithdrawn";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
+import { isTournamentId } from "@/helpers/tournamentId";
 import { NewMatch } from "@/types/MatchTypes";
 
 export async function POST(request: Request) {
@@ -27,6 +28,10 @@ export async function POST(request: Request) {
     return new Response(`Error reading match`, {
       status: 400,
     });
+  }
+
+  if (!isTournamentId(data.value.tournament_id)) {
+    return new Response("Invalid tournament ID", { status: 400 });
   }
 
   if (data.value.winner === null) {
@@ -98,6 +103,10 @@ export async function PUT(request: Request) {
     });
   }
 
+  if (!isTournamentId(data.value.tournament_id)) {
+    return new Response("Invalid tournament ID", { status: 400 });
+  }
+
   if (data.value.winner === null) {
     return new Response(`Winner cannot be null`, {
       status: 400,
@@ -137,6 +146,10 @@ export async function DELETE(request: Request) {
     return new Response(`Error reading match`, {
       status: 400,
     });
+  }
+
+  if (!isTournamentId(data.value.tournament_id)) {
+    return new Response("Invalid tournament ID", { status: 400 });
   }
 
   const matchResult = await deleteMatch(data.value);

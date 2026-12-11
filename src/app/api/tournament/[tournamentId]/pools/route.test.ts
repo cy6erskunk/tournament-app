@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { INVALID_ID_PARAMS } from "@/helpers/invalidIds";
 import { GET, POST, DELETE } from "./route";
 import { getPools, createPool, deletePool } from "@/database/getPools";
 import { getSession } from "@/helpers/getsession";
@@ -136,7 +137,7 @@ describe("GET /api/tournament/[tournamentId]/pools", () => {
     expect(getPools).not.toHaveBeenCalled();
   });
 
-  it.each(["1.5", "-1", "0x10", "2147483648"])(
+  it.each(INVALID_ID_PARAMS)(
     "should return 400 for malformed tournament ID %j",
     async (id) => {
       const response = await GET(makeRequest("GET"), {
@@ -144,7 +145,9 @@ describe("GET /api/tournament/[tournamentId]/pools", () => {
       });
 
       expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
       expect(requireTournamentAccess).not.toHaveBeenCalled();
+      expect(getPools).not.toHaveBeenCalled();
     },
   );
 });
@@ -235,7 +238,7 @@ describe("POST /api/tournament/[tournamentId]/pools", () => {
     expect(createPool).not.toHaveBeenCalled();
   });
 
-  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+  it.each(INVALID_ID_PARAMS)(
     "should return 400 for malformed tournament ID %j",
     async (id) => {
       (getSession as any).mockResolvedValue({
@@ -248,6 +251,7 @@ describe("POST /api/tournament/[tournamentId]/pools", () => {
       });
 
       expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
       expect(getPools).not.toHaveBeenCalled();
       expect(createPool).not.toHaveBeenCalled();
     },
@@ -352,7 +356,7 @@ describe("DELETE /api/tournament/[tournamentId]/pools", () => {
     expect(deletePool).not.toHaveBeenCalled();
   });
 
-  it.each(["", "0", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+  it.each(INVALID_ID_PARAMS)(
     "should return 400 for malformed tournament ID %j",
     async (id) => {
       (getSession as any).mockResolvedValue({
@@ -365,6 +369,7 @@ describe("DELETE /api/tournament/[tournamentId]/pools", () => {
       });
 
       expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
       expect(getPools).not.toHaveBeenCalled();
       expect(deletePool).not.toHaveBeenCalled();
     },
