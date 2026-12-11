@@ -4,27 +4,6 @@ import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 import { db } from "./database";
 import Tournament from "@/types/Tournament";
 
-export async function getTournament(
-  name: string,
-): Promise<Result<Tournament, string>> {
-  try {
-    const tournaments = await db
-      .selectFrom("tournaments")
-      .where("name", "=", name)
-      .selectAll()
-      .executeTakeFirst()
-
-    if (!tournaments) {
-      return { success: false, error: TOURNAMENT_NOT_FOUND };
-    }
-
-    return { success: true, value: tournaments };
-  } catch (error) {
-    console.log(error);
-    return { success: false, error: "Error fetching tournaments" };
-  }
-}
-
 export async function getTournamentWithId(
   id: number,
 ): Promise<Result<Tournament, string>> {
