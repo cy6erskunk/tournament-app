@@ -77,11 +77,23 @@ describe("tournament page", () => {
     expect(notFound).not.toHaveBeenCalled();
   });
 
-  it("redirects signed-out visitors when the lookup fails", async () => {
+  it("redirects signed-out visitors when the tournament doesn't exist", async () => {
     vi.mocked(getSession).mockResolvedValue({ success: false } as any);
     vi.mocked(getTournamentWithId).mockResolvedValue({
       success: false,
       error: TOURNAMENT_NOT_FOUND,
+    });
+
+    await expect(Page(props)).rejects.toThrow("NEXT_REDIRECT");
+    expect(redirect).toHaveBeenCalledWith("/");
+    expect(notFound).not.toHaveBeenCalled();
+  });
+
+  it("redirects signed-out visitors when the lookup fails", async () => {
+    vi.mocked(getSession).mockResolvedValue({ success: false } as any);
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: false,
+      error: "Error fetching tournaments",
     });
 
     await expect(Page(props)).rejects.toThrow("NEXT_REDIRECT");
