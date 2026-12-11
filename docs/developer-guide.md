@@ -182,7 +182,7 @@ Each file provides functions for a specific domain:
 | File                 | Functions                                                |
 |----------------------|----------------------------------------------------------|
 | `getPlayers.ts`      | Player queries (get, create, add to tournament, remove)  |
-| `getTournaments.ts`  | Tournament CRUD operations                               |
+| `getTournament.ts`   | Tournament lookups (by id, recent tournaments)           |
 | `getMatches.ts`      | Match CRUD (create, update, delete, get by tournament)   |
 | `getPools.ts`        | Pool management (get, create, delete, assign player)     |
 | `getRounds.ts`       | Round management (get, create, delete, update)           |
@@ -741,7 +741,7 @@ npm run migrate
 # 4. Regenerate types
 npm run db:codegen
 
-# 5. Update database functions in src/database/getTournaments.ts
+# 5. Update database functions in src/database/ (addTournament.ts, updateTournament.ts)
 
 # 6. Update API route in src/app/api/tournament/name/route.ts
 
