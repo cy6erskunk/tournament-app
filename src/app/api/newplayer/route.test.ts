@@ -114,7 +114,7 @@ describe('POST /api/newplayer - Admin Authorization', () => {
     expect(addPlayer).toHaveBeenCalledWith('New Player', 1);
   });
 
-  it('should return 400 when tournament is not found (admin user)', async () => {
+  it('should return 404 when tournament is not found (admin user)', async () => {
     // Mock session with admin role
     (getSession as any).mockResolvedValue({
       success: true,
@@ -139,8 +139,39 @@ describe('POST /api/newplayer - Admin Authorization', () => {
 
     const response = await POST(request);
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(404);
     expect(await response.text()).toBe('Tournament not found');
+    expect(newPlayer).not.toHaveBeenCalled();
+    expect(addPlayer).not.toHaveBeenCalled();
+  });
+
+  it('should return 500 when the tournament lookup fails (admin user)', async () => {
+    // Mock session with admin role
+    (getSession as any).mockResolvedValue({
+      success: true,
+      value: { role: 'admin', userId: 1 },
+    });
+
+    // Mock getTournamentWithId to fail with a database error
+    (getTournamentWithId as any).mockResolvedValue({
+      success: false,
+      error: 'Error fetching tournaments',
+    });
+
+    const body = {
+      name: 'New Player',
+      tournamentId: 999,
+    };
+
+    const request = new Request('http://localhost/api/newplayer', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe('Error fetching tournaments');
     expect(newPlayer).not.toHaveBeenCalled();
     expect(addPlayer).not.toHaveBeenCalled();
   });

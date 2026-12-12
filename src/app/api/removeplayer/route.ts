@@ -2,6 +2,7 @@ import { removeTournamentPlayer } from "@/database/removeTournamentPlayer"
 import { getSession } from "@/helpers/getsession"
 import { jsonParser } from "@/helpers/jsonParser"
 import { isTournamentId } from "@/helpers/tournamentId"
+import { PLAYER_NOT_IN_TOURNAMENT } from "@/helpers/actionErrors"
 
 export type PlayerData = {
   name: string,
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
   const tournamentResult = await removeTournamentPlayer(data.value.tournamentId, data.value.name);
 
   if (!tournamentResult.success) {
-    const status = tournamentResult.error === "No players deleted" ? 404 : 500;
+    const status = tournamentResult.error === PLAYER_NOT_IN_TOURNAMENT ? 404 : 500;
     return new Response(tournamentResult.error, { status });
   }
 
