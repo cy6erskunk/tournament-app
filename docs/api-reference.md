@@ -11,6 +11,12 @@ Most endpoints require authentication via JWT token stored in an HTTP-only cooki
 | `401`       | No valid session (missing or expired token) |
 | `403`       | Insufficient permissions (not admin role) |
 
+## Ids
+
+Tournament, pool and round ids in URL paths must be a positive 32-bit integer written as plain decimal digits with no sign, spaces or leading zeros (`7`, not `007`, `+7`, `7.0`, `1e3` or `0x7`). Anything else gets `400` before any database query; the tournament page answers `404`. Admin-only routes check the session first, so a caller without access gets `401`/`403` whatever the id.
+
+A tournament id in a JSON body (`tournamentId`, or `tournament_id` for matches) must be a JSON number that is a positive 32-bit integer; a string, fraction, `0`, negative or missing id gets `400` `Invalid tournament ID`.
+
 ---
 
 ## Player Endpoints
@@ -37,7 +43,7 @@ Create a new player and add them to a tournament.
 }
 ```
 
-**Errors**: `400` invalid body, `401` no session, `403` not admin, `500` missing name/tournament
+**Errors**: `400` invalid tournament id or the tournament lookup failed, `401` no session, `403` not admin, `422` unparseable body, `500` missing name
 
 ---
 
@@ -60,7 +66,7 @@ Add an existing player to a tournament (with optional pool assignment for round-
 
 **Response** `200`: Player object
 
-**Errors**: `400` invalid body, `401` no session, `403` not admin
+**Errors**: `400` invalid body, missing name or invalid tournament id, `401` no session, `403` not admin
 
 ---
 
@@ -80,7 +86,7 @@ Remove a player from a tournament.
 
 **Response** `200`: Confirmation
 
-**Errors**: `403` unauthorized, `500` missing fields
+**Errors**: `400` invalid body or tournament id, `403` unauthorized, `500` missing name
 
 ---
 
@@ -113,7 +119,28 @@ Fetch all players for a tournament, including their match history.
 ]
 ```
 
-**Errors**: `400` invalid tournament ID, `403` unauthorized
+**Errors**: `400` malformed tournament id, `403` unauthorized
+
+---
+
+### POST `/api/tournament/[tournamentId]/players/bulk`
+
+Add several players to a tournament at once, creating any that don't exist yet.
+
+**Auth**: Admin required
+
+**Request Body**:
+```json
+{
+  "names": ["Alice", "Bob"]
+}
+```
+
+Names are trimmed; blank and duplicate names are dropped.
+
+**Response** `200`: `{ "added": ["Alice"], "errors": ["Bob"] }` (`errors` lists names that couldn't be added)
+
+**Errors**: `400` malformed tournament id or a body that isn't `{ names: string[] }`, `401` no session, `403` not admin, `404` tournament lookup failed
 
 ---
 
@@ -234,7 +261,7 @@ Seed the bracket of an elimination round from the results of a pools round in th
 6. In one transaction, after locking the tournament's rows: checks again that it isn't seeded, clears `bracket_match` and `bracket_seed` for every fencer in the tournament, then writes them for the seeded fencers (no inserts)
 
 **Errors**:
-- `400`: invalid ids, round not found or not a pools round, not directly followed by an elimination round, fewer than 2 fencers to seed, or a database failure
+- `400`: malformed tournament or round id, round not found or not a pools round, not directly followed by an elimination round, fewer than 2 fencers to seed, or a database failure
 - `409` `Tournament already seeded` (plain text), also when another request seeded it first
 - `409` with a JSON body when pool bouts are still to be fenced:
   ```json
@@ -273,7 +300,7 @@ Create a new match.
 
 **Response** `200`: Created match row
 
-**Errors**: `400` invalid body, null winner, or the match could not be saved (`The match could not be saved`), `403` unauthorized, `409` duplicate match (unique constraint; `These fencers already have a match in this round`) or a fencer has withdrawn (`Withdrawn: <names>`), `500` the withdrawal check failed
+**Errors**: `400` invalid body or `tournament_id`, null winner, or the match could not be saved (`The match could not be saved`), `403` unauthorized, `409` duplicate match (unique constraint; `These fencers already have a match in this round`) or a fencer has withdrawn (`Withdrawn: <names>`), `500` the withdrawal check failed
 
 ---
 
@@ -287,7 +314,7 @@ Update an existing match.
 
 **Response** `200`: Updated match row
 
-**Errors**: `400` invalid body, null winner, no such match (`The match was not found`) or the match could not be saved (`The match could not be saved`), `403` unauthorized
+**Errors**: `400` invalid body or `tournament_id`, null winner, no such match (`The match was not found`) or the match could not be saved (`The match could not be saved`), `403` unauthorized
 
 ---
 
@@ -301,6 +328,8 @@ Delete a match.
 
 **Response** `200`: Deleted match data
 
+**Errors**: `400` invalid body or `tournament_id`, or the match could not be deleted, `403` unauthorized
+
 ---
 
 ## Pool Endpoints
@@ -311,7 +340,7 @@ Get all pools for a tournament.
 
 **Auth**: Optional for tournaments with public results; otherwise requires a logged-in user.
 
-**Errors**: `400` malformed tournament id (only plain digits for a positive 32-bit integer are accepted) · `403` no access (anonymous callers get this whether the tournament is private, missing, or the lookup failed) · `404` a logged-in user asked for a missing tournament · `500` the tournament lookup or the data query failed (logged-in users, or anyone for a public tournament)
+**Errors**: `400` malformed tournament id · `403` no access (anonymous callers get this whether the tournament is private, missing, or the lookup failed) · `404` a logged-in user asked for a missing tournament · `500` the tournament lookup or the data query failed (logged-in users, or anyone for a public tournament)
 
 **Response** `200`:
 ```json
@@ -340,6 +369,8 @@ Create a new pool.
 
 **Response** `200`: Created pool object
 
+**Errors**: `400` malformed tournament id, `401` no session, `403` not admin, `500` the pool could not be created
+
 ---
 
 ### DELETE `/api/tournament/[tournamentId]/pools`
@@ -357,7 +388,7 @@ Delete a pool.
 
 **Response** `200`: "OK"
 
-**Errors**: `404` pool not found
+**Errors**: `400` malformed tournament id or missing `poolId`, `401` no session, `403` not admin, `404` pool not found, `500` database error
 
 ---
 
@@ -376,7 +407,7 @@ Assign a player to a pool. Use `poolId=0` to unassign.
 
 **Response** `200`: "OK"
 
-**Errors**: `404` pool not found (unless poolId=0)
+**Errors**: `400` malformed tournament or pool id (`0` is allowed) or missing `playerName`, `401` no session, `403` not admin, `404` pool not found (unless poolId=0), `500` database error
 
 ---
 
@@ -388,7 +419,7 @@ Get all rounds for a tournament, ordered by `round_order`.
 
 **Auth**: Optional for tournaments with public results; otherwise requires a logged-in user.
 
-**Errors**: `400` malformed tournament id (only plain digits for a positive 32-bit integer are accepted) · `403` no access (anonymous callers get this whether the tournament is private, missing, or the lookup failed) · `404` a logged-in user asked for a missing tournament · `500` the tournament lookup or the data query failed (logged-in users, or anyone for a public tournament)
+**Errors**: `400` malformed tournament id · `403` no access (anonymous callers get this whether the tournament is private, missing, or the lookup failed) · `404` a logged-in user asked for a missing tournament · `500` the tournament lookup or the data query failed (logged-in users, or anyone for a public tournament)
 
 **Response** `200`:
 ```json
@@ -409,14 +440,15 @@ Create a new round.
 **Request Body**:
 ```json
 {
-  "type": "pools",
-  "round_order": 3
+  "type": "pools"
 }
 ```
 
-`type` must be `"pools"` or `"elimination"`.
+`type` must be `"pools"` or `"elimination"`. The round is added after the tournament's last round.
 
 **Response** `200`: Created round object
+
+**Errors**: `400` malformed tournament id, bad JSON, or missing or invalid `type`, `401` no session, `403` not admin, `500` the round could not be created
 
 ---
 
@@ -435,7 +467,7 @@ Delete a round.
 
 **Response** `200`: "OK"
 
-**Errors**: `404` round not found
+**Errors**: `400` malformed tournament id, bad JSON, or missing or invalid `roundId`, `401` no session, `403` not admin, `404` round not found, `500` database error
 
 ---
 
@@ -474,7 +506,7 @@ Generate QR code data for external match submission.
 
 The generated `matchId` is stored in memory and expires after 1 hour.
 
-**Errors**: `400` invalid body, `403` unauthorized, `404` tournament not found, `409` a fencer has withdrawn (`Withdrawn: <names>`), `500` withdrawal check or storage failed
+**Errors**: `400` invalid body or `tournamentId`, `403` unauthorized, `404` tournament not found, `409` a fencer has withdrawn (`Withdrawn: <names>`), `500` withdrawal check or storage failed
 
 ---
 

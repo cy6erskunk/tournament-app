@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { GET } from "./route";
-import { getRounds } from "@/database/getRounds";
+import { INVALID_ID_PARAMS } from "@/helpers/__tests__/invalidIds";
+import { GET, POST, DELETE } from "./route";
+import { getRounds, createRoundNext, deleteRound } from "@/database/getRounds";
+import { getSession } from "@/helpers/getsession";
 import { requireTournamentAccess } from "@/helpers/authorization";
 import { TOURNAMENT_NOT_FOUND, UNAUTHORIZED } from "@/helpers/actionErrors";
 
@@ -82,13 +84,92 @@ describe("GET /api/tournament/[tournamentId]/rounds", () => {
     expect(getRounds).not.toHaveBeenCalled();
   });
 
-  it.each(["abc", "1.5", "-1", "0x10", "1e3", " 7", "2147483648"])(
+  it.each(["abc", ...INVALID_ID_PARAMS])(
     "returns 400 for invalid tournament id %j",
     async (id) => {
       const response = await GET(request(), makeParams(id));
 
       expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
       expect(requireTournamentAccess).not.toHaveBeenCalled();
+      expect(getRounds).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("POST/DELETE /api/tournament/[tournamentId]/rounds", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getSession).mockResolvedValue({
+      success: true,
+      value: { name: "admin", role: "admin" },
+    });
+  });
+
+  const jsonRequest = (method: string, body: object) =>
+    new Request("http://localhost/api/tournament/7/rounds", {
+      method,
+      body: JSON.stringify(body),
+    });
+
+  it("POST creates a round for a valid tournament id", async () => {
+    vi.mocked(createRoundNext).mockResolvedValue({
+      success: true,
+      value: { id: 3 } as any,
+    });
+
+    const response = await POST(
+      jsonRequest("POST", { type: "pools" }),
+      makeParams("7"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(createRoundNext).toHaveBeenCalledWith(7, "pools");
+  });
+
+  it("DELETE deletes a round for a valid tournament id", async () => {
+    vi.mocked(getRounds).mockResolvedValue({
+      success: true,
+      value: [{ id: 1 }] as any,
+    });
+    vi.mocked(deleteRound).mockResolvedValue({ success: true } as any);
+
+    const response = await DELETE(
+      jsonRequest("DELETE", { roundId: 1 }),
+      makeParams("7"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(getRounds).toHaveBeenCalledWith(7);
+    expect(deleteRound).toHaveBeenCalledWith(1, 7);
+  });
+
+  it.each(INVALID_ID_PARAMS)(
+    "POST returns 400 for invalid tournament id %j",
+    async (id) => {
+      const response = await POST(
+        jsonRequest("POST", { type: "pools" }),
+        makeParams(id),
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
+      expect(createRoundNext).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(INVALID_ID_PARAMS)(
+    "DELETE returns 400 for invalid tournament id %j",
+    async (id) => {
+      const response = await DELETE(
+        jsonRequest("DELETE", { roundId: 1 }),
+        makeParams(id),
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.text()).toBe("Invalid tournament ID");
+      expect(getRounds).not.toHaveBeenCalled();
+      expect(deleteRound).not.toHaveBeenCalled();
     },
   );
 });

@@ -6,6 +6,7 @@ import { getSession } from "@/helpers/getsession";
 import { notFound, redirect } from "next/navigation";
 import TournamentNavbarContent from "@/components/tournamentNavbarContent";
 import { getTournamentWithId } from "@/database/getTournament";
+import { parseTournamentIdParam } from "@/helpers/tournamentId";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -13,8 +14,12 @@ interface PageProps {
 
 const Page = async ({ params }: PageProps) => {
   const { id } = await params;
+  const tournamentId = parseTournamentIdParam(id);
+  if (tournamentId === null) {
+    notFound();
+  }
   const [tournamentResult, session] = await Promise.all([
-    getTournamentWithId(Number(id)),
+    getTournamentWithId(tournamentId),
     getSession(),
   ]);
 

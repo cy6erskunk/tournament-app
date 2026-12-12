@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { INVALID_ID_PARAMS } from "@/helpers/__tests__/invalidIds";
 import { POST } from "./route";
 import { getRounds } from "@/database/getRounds";
 import { getTournamentPlayers } from "@/database/getTournamentPlayers";
@@ -121,12 +122,16 @@ describe("POST /api/tournament/[tournamentId]/seed-from-pools/[poolsRoundId]", (
 
   it.each([
     ["abc", `${POOLS_ROUND}`],
-    [`${TID}`, "1.5"],
-  ])("returns 400 for invalid ids (%s, %s)", async (tid, rid) => {
+    ...INVALID_ID_PARAMS.map((tid) => [tid, `${POOLS_ROUND}`]),
+    ...INVALID_ID_PARAMS.map((rid) => [`${TID}`, rid]),
+  ])("returns 400 for invalid ids (%j, %j)", async (tid, rid) => {
     const response = await POST(request(), params(tid, rid));
 
     expect(response.status).toBe(400);
+    expect(await response.text()).toBe("Invalid parameters");
     expect(getRounds).not.toHaveBeenCalled();
+    expect(getTournamentPlayers).not.toHaveBeenCalled();
+    expect(updatePlayersBracketSeeding).not.toHaveBeenCalled();
   });
 
   it("returns 400 when rounds cannot be fetched", async () => {
