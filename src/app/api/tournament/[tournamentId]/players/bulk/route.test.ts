@@ -48,8 +48,23 @@ describe("POST /api/tournament/[tournamentId]/players/bulk", () => {
     const response = await POST(request(), makeParams("7"));
 
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ added: ["Alice"], errors: [] });
     expect(getTournamentWithId).toHaveBeenCalledWith(7);
     expect(addPlayer).toHaveBeenCalledWith("Alice", 7);
+  });
+
+  it("lists the players that couldn't be added", async () => {
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: true,
+      value: { id: 7 } as any,
+    });
+    vi.mocked(newPlayer).mockResolvedValue({ success: true } as any);
+    vi.mocked(addPlayer).mockResolvedValue({ success: false } as any);
+
+    const response = await POST(request(), makeParams("7"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ added: [], errors: ["Alice"] });
   });
 
   it("returns 404 when the tournament doesn't exist", async () => {

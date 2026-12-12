@@ -59,6 +59,17 @@ describe("tournament page", () => {
     expect(notFound).not.toHaveBeenCalled();
   });
 
+  it("renders a tournament without public results for a signed-in user", async () => {
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: true,
+      value: { id: 7, name: "Cup", public_results: false } as any,
+    });
+
+    await expect(Page(props("7"))).resolves.toBeTruthy();
+    expect(redirect).not.toHaveBeenCalled();
+    expect(notFound).not.toHaveBeenCalled();
+  });
+
   it("calls notFound when the tournament doesn't exist", async () => {
     vi.mocked(getTournamentWithId).mockResolvedValue({
       success: false,
