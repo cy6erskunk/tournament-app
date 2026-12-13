@@ -153,7 +153,7 @@ describe("Addplayer - pool dropdown", () => {
     ["the server refuses", () => Promise.resolve({ ok: false, status: 500, text: async () => "" })],
     ["fetch rejects", () => Promise.reject(new Error("Failed to fetch"))],
   ])("reports the error and re-enables the form when %s", async (_label, impl) => {
-    (global.fetch as ReturnType<typeof vi.fn>).mockImplementationOnce(impl);
+    global.fetch = vi.fn(impl) as unknown as typeof fetch;
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
     render(<Addplayer closeModal={mockCloseModal} playerList={[]} />);
@@ -162,7 +162,7 @@ describe("Addplayer - pool dropdown", () => {
     fireEvent.submit(nameInput.closest("form")!);
 
     await waitFor(() => expect(global.alert).toHaveBeenCalledWith("Error adding player"));
-    const submit = screen.getByRole("button", { name: "Submit" }) as HTMLButtonElement;
+    const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Submit" });
     await waitFor(() => expect(submit.disabled).toBe(false));
     expect(mockSetPlayers).not.toHaveBeenCalled();
     expect(mockCloseModal).not.toHaveBeenCalled();

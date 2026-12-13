@@ -89,7 +89,7 @@ describe("SelectTournament", () => {
     vi.stubGlobal("fetch", vi.fn(offline));
     await renderList();
 
-    const remove = screen.getByRole("button", { name: "Remove T1" }) as HTMLButtonElement;
+    const remove = screen.getByRole<HTMLButtonElement>("button", { name: "Remove T1" });
     fireEvent.click(remove);
 
     await waitFor(() => expect(alert).toHaveBeenCalledWith(messages.Select.unexpectederror));
@@ -106,7 +106,7 @@ describe("SelectTournament", () => {
 
     await waitFor(() => expect(screen.queryByText("T1")).toBeNull());
     expect(alert).not.toHaveBeenCalled();
-    expect((screen.getByRole("button", { name: "Remove T2" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Remove T2" }).disabled).toBe(false);
   });
 
   it("reports the error when loading more rejects", async () => {
@@ -170,7 +170,7 @@ describe("NewPlayer", () => {
     fireEvent.submit(name.closest("form")!);
 
     await waitFor(() => expect(alert).toHaveBeenCalledWith(messages.AddPlayer.erroraddingplayer));
-    const submit = screen.getByRole("button", { name: messages.AddPlayer.submit }) as HTMLButtonElement;
+    const submit = screen.getByRole<HTMLButtonElement>("button", { name: messages.AddPlayer.submit });
     await waitFor(() => expect(submit.disabled).toBe(false));
     expect(closeModal).not.toHaveBeenCalled();
     expect(tournamentContext.setPlayers).not.toHaveBeenCalled();

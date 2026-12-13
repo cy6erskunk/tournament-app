@@ -107,7 +107,7 @@ describe("Login", () => {
     await waitFor(() => expect(removeAuthCookie).toHaveBeenCalledOnce());
     fireEvent.change(screen.getByLabelText(messages.Login.name), { target: { value: "alice" } });
     fireEvent.change(screen.getByLabelText(messages.Login.password), { target: { value: "secret" } });
-    const signIn = screen.getByRole("button", { name: messages.Login.submit }) as HTMLButtonElement;
+    const signIn = screen.getByRole<HTMLButtonElement>("button", { name: messages.Login.submit });
     fireEvent.click(signIn);
 
     await waitFor(() => expect(alert).toHaveBeenCalledWith(messages.Login.loginfailed));
