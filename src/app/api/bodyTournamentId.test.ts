@@ -18,6 +18,7 @@ import { deleteMatch } from "@/database/deleteMatch";
 import { getWithdrawnPlayers } from "@/database/setPlayerWithdrawn";
 import { addQRMatch } from "@/database/addQRMatch";
 import { db } from "@/database/database";
+import { PLAYER_NOT_IN_TOURNAMENT } from "@/helpers/actionErrors";
 
 // Routes that take the tournament id in the JSON body must reject anything
 // that isn't a positive int4 before touching the database
@@ -102,7 +103,7 @@ describe("tournament id in the request body", () => {
     });
     vi.mocked(removeTournamentPlayer).mockResolvedValue({
       success: false,
-      error: "No players deleted",
+      error: PLAYER_NOT_IN_TOURNAMENT,
     });
     vi.mocked(db.selectFrom).mockReturnValue({
       select: () => ({ where: () => ({ executeTakeFirst: async () => undefined }) }),

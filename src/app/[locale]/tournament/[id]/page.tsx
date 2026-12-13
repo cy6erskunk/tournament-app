@@ -7,6 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import TournamentNavbarContent from "@/components/tournamentNavbarContent";
 import { getTournamentWithId } from "@/database/getTournament";
 import { parseTournamentIdParam } from "@/helpers/tournamentId";
+import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -28,7 +29,11 @@ const Page = async ({ params }: PageProps) => {
     if (!session.success) {
       redirect("/");
     }
-    notFound();
+    if (tournamentResult.error === TOURNAMENT_NOT_FOUND) {
+      notFound();
+    }
+    // A failed lookup isn't a missing tournament: let the error boundary show it
+    throw new Error(tournamentResult.error);
   }
 
   const tournament = tournamentResult.value;

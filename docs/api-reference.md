@@ -43,7 +43,7 @@ Create a new player and add them to a tournament.
 }
 ```
 
-**Errors**: `400` invalid tournament id or the tournament lookup failed, `401` no session, `403` not admin, `422` unparseable body, `500` missing name
+**Errors**: `400` invalid tournament id or the player couldn't be added, `401` no session, `403` not admin, `404` tournament not found, `422` unparseable body, `500` missing name or the tournament lookup failed
 
 ---
 
@@ -66,7 +66,7 @@ Add an existing player to a tournament (with optional pool assignment for round-
 
 **Response** `200`: Player object
 
-**Errors**: `400` invalid body, missing name or invalid tournament id, `401` no session, `403` not admin
+**Errors**: `400` invalid body, missing name, invalid tournament id or the player couldn't be added, `401` no session, `403` not admin, `404` tournament not found, `500` the tournament lookup failed
 
 ---
 
@@ -86,7 +86,7 @@ Remove a player from a tournament.
 
 **Response** `200`: Confirmation
 
-**Errors**: `400` invalid body or tournament id, `403` unauthorized, `500` missing name
+**Errors**: `400` invalid body or tournament id, `403` unauthorized, `404` the player isn't in the tournament (`No players deleted`), `500` missing name or the delete failed
 
 ---
 
@@ -140,7 +140,7 @@ Names are trimmed; blank and duplicate names are dropped.
 
 **Response** `200`: `{ "added": ["Alice"], "errors": ["Bob"] }` (`errors` lists names that couldn't be added)
 
-**Errors**: `400` malformed tournament id or a body that isn't `{ names: string[] }`, `401` no session, `403` not admin, `404` tournament lookup failed
+**Errors**: `400` malformed tournament id or a body that isn't `{ names: string[] }`, `401` no session, `403` not admin, `404` tournament not found, `500` the tournament lookup failed
 
 ---
 

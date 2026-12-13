@@ -1,5 +1,6 @@
 import "server-only";
 import { Result } from "@/types/result";
+import { PLAYER_NOT_IN_TOURNAMENT } from "@/helpers/actionErrors";
 import { db } from "./database";
 
 export async function removeTournamentPlayer(
@@ -15,7 +16,7 @@ export async function removeTournamentPlayer(
 
     const count = Number(res.numDeletedRows)
     if (!count) {
-      return { success: false, error: "No players deleted" };
+      return { success: false, error: PLAYER_NOT_IN_TOURNAMENT };
     }
   } catch (error) {
     console.log(error);

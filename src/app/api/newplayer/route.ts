@@ -3,6 +3,7 @@ import { newPlayer, addPlayer } from "@/database/newPlayer";
 import { getSession } from "@/helpers/getsession";
 import { jsonParser } from "@/helpers/jsonParser";
 import { isTournamentId } from "@/helpers/tournamentId";
+import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 
 type PlayerData = {
   name: string;
@@ -45,7 +46,8 @@ export async function POST(request: Request) {
   const tournamentResult = await getTournamentWithId(data.value.tournamentId);
 
   if (!tournamentResult.success) {
-    return new Response(tournamentResult.error, { status: 400 });
+    const status = tournamentResult.error === TOURNAMENT_NOT_FOUND ? 404 : 500;
+    return new Response(tournamentResult.error, { status });
   }
 
   // add new player

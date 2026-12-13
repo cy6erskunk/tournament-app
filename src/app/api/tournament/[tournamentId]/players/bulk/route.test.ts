@@ -4,6 +4,7 @@ import { POST } from "./route";
 import { getTournamentWithId } from "@/database/getTournament";
 import { newPlayer, addPlayer } from "@/database/newPlayer";
 import { getSession } from "@/helpers/getsession";
+import { TOURNAMENT_NOT_FOUND } from "@/helpers/actionErrors";
 
 vi.mock("@/database/getTournament", () => ({
   getTournamentWithId: vi.fn(),
@@ -47,8 +48,51 @@ describe("POST /api/tournament/[tournamentId]/players/bulk", () => {
     const response = await POST(request(), makeParams("7"));
 
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ added: ["Alice"], errors: [] });
     expect(getTournamentWithId).toHaveBeenCalledWith(7);
     expect(addPlayer).toHaveBeenCalledWith("Alice", 7);
+  });
+
+  it("lists the players that couldn't be added", async () => {
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: true,
+      value: { id: 7 } as any,
+    });
+    vi.mocked(newPlayer).mockResolvedValue({ success: true } as any);
+    vi.mocked(addPlayer).mockResolvedValue({ success: false } as any);
+
+    const response = await POST(request(), makeParams("7"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ added: [], errors: ["Alice"] });
+  });
+
+  it("returns 404 when the tournament doesn't exist", async () => {
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: false,
+      error: TOURNAMENT_NOT_FOUND,
+    });
+
+    const response = await POST(request(), makeParams("7"));
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe(TOURNAMENT_NOT_FOUND);
+    expect(newPlayer).not.toHaveBeenCalled();
+    expect(addPlayer).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 when the tournament lookup fails", async () => {
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: false,
+      error: "Error fetching tournaments",
+    });
+
+    const response = await POST(request(), makeParams("7"));
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe("Error fetching tournaments");
+    expect(newPlayer).not.toHaveBeenCalled();
+    expect(addPlayer).not.toHaveBeenCalled();
   });
 
   it("returns 401 for an anonymous request", async () => {

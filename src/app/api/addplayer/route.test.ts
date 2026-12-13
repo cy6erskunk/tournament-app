@@ -161,4 +161,26 @@ describe("POST /api/addplayer - Admin Authorization", () => {
     expect(await response.text()).toBe("Tournament not found");
     expect(addPlayer).not.toHaveBeenCalled();
   });
+
+  it("should return 500 when the tournament lookup fails", async () => {
+    (getSession as any).mockResolvedValue({
+      success: true,
+      value: { role: "admin", userId: 1 },
+    });
+    (getTournamentWithId as any).mockResolvedValue({
+      success: false,
+      error: "Error fetching tournaments",
+    });
+
+    const request = new Request("http://localhost/api/addplayer", {
+      method: "POST",
+      body: JSON.stringify({ name: "Test Player", tournamentId: 1 }),
+    });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe("Error fetching tournaments");
+    expect(addPlayer).not.toHaveBeenCalled();
+  });
 });

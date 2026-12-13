@@ -59,6 +59,37 @@ describe("tournament page", () => {
     expect(notFound).not.toHaveBeenCalled();
   });
 
+  it("renders a tournament without public results for a signed-in user", async () => {
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: true,
+      value: { id: 7, name: "Cup", public_results: false } as any,
+    });
+
+    await expect(Page(props("7"))).resolves.toBeTruthy();
+    expect(redirect).not.toHaveBeenCalled();
+    expect(notFound).not.toHaveBeenCalled();
+  });
+
+  it("calls notFound when the tournament doesn't exist", async () => {
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: false,
+      error: TOURNAMENT_NOT_FOUND,
+    });
+
+    await expect(Page(props("7"))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(notFound).toHaveBeenCalled();
+  });
+
+  it("throws, not notFound, when the lookup fails", async () => {
+    vi.mocked(getTournamentWithId).mockResolvedValue({
+      success: false,
+      error: "Error fetching tournaments",
+    });
+
+    await expect(Page(props("7"))).rejects.toThrow("Error fetching tournaments");
+    expect(notFound).not.toHaveBeenCalled();
+  });
+
   it.each(INVALID_ID_PARAMS)(
     "calls notFound() for invalid tournament id %j without a lookup",
     async (id) => {
@@ -95,6 +126,17 @@ describe("tournament page", () => {
       vi.mocked(getTournamentWithId).mockResolvedValue({
         success: false,
         error: TOURNAMENT_NOT_FOUND,
+      });
+
+      await expect(Page(props("7"))).rejects.toThrow("NEXT_REDIRECT");
+      expect(redirect).toHaveBeenCalledWith("/");
+      expect(notFound).not.toHaveBeenCalled();
+    });
+
+    it("redirects, not throws, when the lookup fails", async () => {
+      vi.mocked(getTournamentWithId).mockResolvedValue({
+        success: false,
+        error: "Error fetching tournaments",
       });
 
       await expect(Page(props("7"))).rejects.toThrow("NEXT_REDIRECT");
