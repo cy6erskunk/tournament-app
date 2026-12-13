@@ -18,6 +18,7 @@ export default function SelectTournament() {
   );
   const [loading, setLoading] = useState(true);
   const [removeTournamentLoading, setRemoveTournamentLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [tournamentsLength, setTournamentsLength] = useState(0);
 
   const getRemoveTournamentButton = (tour: Tournament) => {
@@ -27,7 +28,7 @@ export default function SelectTournament() {
     return (
       <button
         type="button"
-        onClick={() => removeTournament(tour)}
+        onClick={() => void removeTournament(tour)}
         aria-label={`${t("remove")} ${tour.name}`}
         className="bg-red-400 p-1 rounded-full hover:bg-red-500"
         disabled={removeTournamentLoading}
@@ -38,27 +39,24 @@ export default function SelectTournament() {
   };
 
   async function removeTournament(tour: Tournament) {
-    if (window.confirm(`${t("remove")} ${tour.name}?`)) {
-      setRemoveTournamentLoading(true);
-      const request = {
-        name: tour.name,
-        id: tour.id,
-      };
-
+    if (!window.confirm(`${t("remove")} ${tour.name}?`)) return;
+    setRemoveTournamentLoading(true);
+    try {
       const res = await fetch("/api/tournament/name", {
         method: "DELETE",
-        body: JSON.stringify(request),
+        body: JSON.stringify({ name: tour.name, id: tour.id }),
       });
-
-      if (res.ok) {
-        const updatedTournaments = previousTournaments.filter(
-          (tournament) => tournament.id !== tour.id,
-        );
-        setPreviousTournaments(updatedTournaments);
-        setRemoveTournamentLoading(false);
+      if (!res.ok) {
+        alert(t("unexpectederror"));
         return;
       }
+      setPreviousTournaments((tournaments) =>
+        tournaments.filter((tournament) => tournament.id !== tour.id),
+      );
+    } catch (error) {
+      console.error("Error removing tournament:", error);
       alert(t("unexpectederror"));
+    } finally {
       setRemoveTournamentLoading(false);
     }
   }
@@ -84,17 +82,27 @@ export default function SelectTournament() {
   }, []);
 
   async function loadMoreTournaments() {
-    const loadNewTournaments = await getRecentTournaments(
-      previousTournaments.length,
-    );
-    if (!loadNewTournaments.success) {
-      console.log("Error: " + loadNewTournaments.error);
-      return;
+    // Disables the button: a second click would fetch the same offset again
+    setLoadingMore(true);
+    try {
+      const loadNewTournaments = await getRecentTournaments(
+        previousTournaments.length,
+      );
+      if (!loadNewTournaments.success) {
+        console.log("Error: " + loadNewTournaments.error);
+        alert(t("unexpectederror"));
+        return;
+      }
+      setPreviousTournaments((tournaments) =>
+        tournaments.concat(loadNewTournaments.value),
+      );
+      setTournamentsLength(loadNewTournaments.value.length);
+    } catch (error) {
+      console.error("Error loading tournaments:", error);
+      alert(t("unexpectederror"));
+    } finally {
+      setLoadingMore(false);
     }
-    setPreviousTournaments(
-      previousTournaments.concat(loadNewTournaments.value),
-    );
-    setTournamentsLength(loadNewTournaments.value.length);
   }
 
   function loadMoreButton() {
@@ -103,7 +111,12 @@ export default function SelectTournament() {
     }
     return (
       <div className="flex justify-center">
-        <Button variant="primary" fullWidth onClick={loadMoreTournaments}>
+        <Button
+          variant="primary"
+          fullWidth
+          disabled={loadingMore}
+          onClick={() => void loadMoreTournaments()}
+        >
           {t("loadMore")}
         </Button>
       </div>

@@ -8,7 +8,8 @@
     "password": "Lösenord",
     "submit": "Logga in",
     "userorpasswordempty": "Användaren eller lösenordet är tomt",
-    "wronguserorpassword": "fel användarnamn eller lösenord"
+    "wronguserorpassword": "fel användarnamn eller lösenord",
+    "loginfailed": "Inloggningen misslyckades, försök igen"
   },
   "Tournament": {
     "loading": "Laddar turneringsinformation...",
@@ -94,13 +95,15 @@
     "markWithdrawn": "Markera som utgått",
     "reinstate": "Återinsätt",
     "removeFailed": "Det gick inte att ta bort {name}. Försök igen.",
+    "withdrawFailed": "Det gick inte att uppdatera {name}. Försök igen.",
     "sessionExpired": "Din session har gått ut. Logga in igen."
   },
   "Logout": {
     "logout": "Logga ut",
     "login": "Logga in",
     "newplayer": "Ny spelare",
-    "returntotournaments": "Turneringan"
+    "returntotournaments": "Turneringan",
+    "logoutfailed": "Utloggningen misslyckades, försök igen"
   },
   "NewMatch": {
     "title": "Runda",
@@ -182,7 +185,8 @@
   "Brackets": {
     "seedFromPools": "Placera elimineringsrundan utifrån poolrundan",
     "boutsUnfenced": "Alla poolmatcher har inte fäktats än: {bouts}. Markera en spelare som inte kan fortsätta som utgått.",
-    "seedFailed": "Placeringen misslyckades."
+    "seedFailed": "Placeringen misslyckades.",
+    "seedUnconfirmed": "Det gick inte att bekräfta placeringen. Ladda om sidan."
   },
   "BulkEntry": {
     "title": "DT Resultatinmatning",

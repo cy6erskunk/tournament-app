@@ -507,94 +507,98 @@ export default function BulkMatchEntry({ closeModal }: BulkMatchEntryProps) {
     setError(null);
     setSuccessCount(0);
 
-    const pendingMatches = collectPendingMatches();
+    try {
+      const pendingMatches = collectPendingMatches();
 
-    if (pendingMatches.length === 0) {
-      setError(t("noMatchesToSubmit"));
-      setLoading(false);
-      return;
-    }
-
-    let submitted = 0;
-    const errors: string[] = [];
-
-    for (const match of pendingMatches) {
-      const isUpdate = match.matchId !== undefined;
-
-      const matchData: NewMatch = {
-        match: 1,
-        player1: match.player1,
-        player2: match.player2,
-        player1_hits: match.player1_hits,
-        player2_hits: match.player2_hits,
-        winner: match.winner,
-        tournament_id: context.tournament!.id,
-        round_id:
-          context.rounds.find((r) => r.round_order === context.activeRound)
-            ?.id ?? null,
-      };
-
-      try {
-        const url = "/api/matches";
-        const res = await fetch(url, {
-          method: isUpdate ? "PUT" : "POST",
-          body: JSON.stringify(matchData),
-        });
-
-        if (res.ok) {
-          submitted++;
-          const matchRow: MatchRow = await res.json();
-
-          // Update context
-          context.setPlayers((prevPlayers) => {
-            return prevPlayers.map((player) => {
-              if (!player) return player;
-              if (
-                player.player.player_name !== match.player1 &&
-                player.player.player_name !== match.player2
-              ) {
-                return player;
-              }
-
-              if (isUpdate) {
-                // Replace existing match
-                return {
-                  player: player.player,
-                  matches: player.matches.map((m) =>
-                    m.id === match.matchId ? matchRow : m
-                  ),
-                };
-              } else {
-                // Add new match
-                return {
-                  player: player.player,
-                  matches: [...player.matches, matchRow],
-                };
-              }
-            });
-          });
-        } else if (res.status === 409) {
-          // Match already exists, skip
-          errors.push(`${match.player1} vs ${match.player2}: ${t("matchExists")}`);
-        } else {
-          errors.push(`${match.player1} vs ${match.player2}: ${t("submitFailed")}`);
-        }
-      } catch {
-        errors.push(`${match.player1} vs ${match.player2}: ${t("networkError")}`);
+      if (pendingMatches.length === 0) {
+        setError(t("noMatchesToSubmit"));
+        return;
       }
-    }
 
-    setSuccessCount(submitted);
+      let submitted = 0;
+      const errors: string[] = [];
 
-    if (errors.length > 0) {
-      setError(errors.join("\n"));
-    }
+      for (const match of pendingMatches) {
+        const isUpdate = match.matchId !== undefined;
 
-    setLoading(false);
+        const matchData: NewMatch = {
+          match: 1,
+          player1: match.player1,
+          player2: match.player2,
+          player1_hits: match.player1_hits,
+          player2_hits: match.player2_hits,
+          winner: match.winner,
+          tournament_id: context.tournament!.id,
+          round_id:
+            context.rounds.find((r) => r.round_order === context.activeRound)
+              ?.id ?? null,
+        };
 
-    if (submitted > 0 && errors.length === 0) {
-      // Close modal on full success
-      closeModal();
+        try {
+          const url = "/api/matches";
+          const res = await fetch(url, {
+            method: isUpdate ? "PUT" : "POST",
+            body: JSON.stringify(matchData),
+          });
+
+          if (res.ok) {
+            submitted++;
+            const matchRow: MatchRow = await res.json();
+
+            // Update context
+            context.setPlayers((prevPlayers) => {
+              return prevPlayers.map((player) => {
+                if (!player) return player;
+                if (
+                  player.player.player_name !== match.player1 &&
+                  player.player.player_name !== match.player2
+                ) {
+                  return player;
+                }
+
+                if (isUpdate) {
+                  // Replace existing match
+                  return {
+                    player: player.player,
+                    matches: player.matches.map((m) =>
+                      m.id === match.matchId ? matchRow : m
+                    ),
+                  };
+                } else {
+                  // Add new match
+                  return {
+                    player: player.player,
+                    matches: [...player.matches, matchRow],
+                  };
+                }
+              });
+            });
+          } else if (res.status === 409) {
+            // Match already exists, skip
+            errors.push(`${match.player1} vs ${match.player2}: ${t("matchExists")}`);
+          } else {
+            errors.push(`${match.player1} vs ${match.player2}: ${t("submitFailed")}`);
+          }
+        } catch {
+          errors.push(`${match.player1} vs ${match.player2}: ${t("networkError")}`);
+        }
+      }
+
+      setSuccessCount(submitted);
+
+      if (errors.length > 0) {
+        setError(errors.join("\n"));
+      }
+
+      if (submitted > 0 && errors.length === 0) {
+        // Close modal on full success
+        closeModal();
+      }
+    } catch (err) {
+      console.error("Error submitting matches:", err);
+      setError(t("submitFailed"));
+    } finally {
+      setLoading(false);
     }
   }, [collectPendingMatches, context, closeModal, t]);
 
@@ -833,7 +837,7 @@ export default function BulkMatchEntry({ closeModal }: BulkMatchEntryProps) {
       <div className="flex items-center justify-center gap-2 text-sm font-semibold">
         <Button
           disabled={loading || pendingCount === 0}
-          onClick={handleSubmit}
+          onClick={() => void handleSubmit()}
           variant="primary"
           fullWidth
         >

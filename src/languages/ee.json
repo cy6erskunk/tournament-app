@@ -8,7 +8,8 @@
     "password": "Parool",
     "submit": "Logi sisse",
     "userorpasswordempty": "Kasutaja või parool on tühi",
-    "wronguserorpassword": "Vale kasutajanimi või parool"
+    "wronguserorpassword": "Vale kasutajanimi või parool",
+    "loginfailed": "Sisselogimine ebaõnnestus, proovi uuesti"
   },
   "Tournament": {
     "loading": "Turniiri teabe laadimine...",
@@ -94,13 +95,15 @@
     "markWithdrawn": "Märgi katkestanuks",
     "reinstate": "Taasta võistlusse",
     "removeFailed": "Mängija {name} eemaldamine ebaõnnestus. Proovi uuesti.",
+    "withdrawFailed": "Mängija {name} uuendamine ebaõnnestus. Proovi uuesti.",
     "sessionExpired": "Seanss on aegunud. Palun logi uuesti sisse."
   },
   "Logout": {
     "logout": "Logi välja",
     "login": "Logi sisse",
     "newplayer": "Uus mängija",
-    "returntotournaments": "Turniirid"
+    "returntotournaments": "Turniirid",
+    "logoutfailed": "Väljalogimine ebaõnnestus, proovi uuesti"
   },
   "NewMatch": {
     "title": "Raund",
@@ -182,7 +185,8 @@
   "Brackets": {
     "seedFromPools": "Paiguta eliminatsioonivoor grupivooru põhjal",
     "boutsUnfenced": "Kõik grupivooru matšid pole veel peetud: {bouts}. Märgi mängija, kes ei saa jätkata, katkestanuks.",
-    "seedFailed": "Paigutamine ebaõnnestus."
+    "seedFailed": "Paigutamine ebaõnnestus.",
+    "seedUnconfirmed": "Paigutust ei õnnestunud kinnitada. Laadi leht uuesti."
   },
   "BulkEntry": {
     "title": "DT Tulemuste Sisestus",

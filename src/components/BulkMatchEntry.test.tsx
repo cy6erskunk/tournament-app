@@ -87,6 +87,7 @@ describe('BulkMatchEntry', () => {
       createMockPlayer('Charlie'),
     ];
     mockTournamentContext.pools = [];
+    mockTournamentContext.tournament = { id: 1, name: 'Test Tournament', date: new Date() };
     mockUserContext.user = { username: 'admin', role: 'admin' };
     global.fetch = vi.fn();
   });
@@ -579,6 +580,36 @@ describe('BulkMatchEntry', () => {
 
       // Should not close modal on error
       expect(mockCloseModal).not.toHaveBeenCalled();
+      // Submit is usable again for a retry
+      const retry = screen.getByRole<HTMLButtonElement>('button', { name: 'Submit Results' });
+      expect(retry.disabled).toBe(false);
+    });
+
+    it('reports an unexpected error and re-enables submit', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      render(<BulkMatchEntry closeModal={mockCloseModal} />);
+
+      const inputs = screen.getAllByRole('spinbutton');
+      fireEvent.change(inputs[0], { target: { value: '5' } });
+      fireEvent.change(inputs[2], { target: { value: '3' } });
+      await waitFor(() => {
+        expect(screen.getByText('1 matches pending')).toBeTruthy();
+      });
+
+      // The tournament disappears before submit: building the request throws
+      // outside the per-match error handling
+      mockTournamentContext.tournament = null as unknown as typeof mockTournamentContext.tournament;
+      fireEvent.click(screen.getByRole('button', { name: 'Submit Results' }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Submit failed')).toBeTruthy();
+      });
+      const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Submit Results' });
+      expect(submit.disabled).toBe(false);
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(mockCloseModal).not.toHaveBeenCalled();
+      expect(consoleError).toHaveBeenCalled();
+      consoleError.mockRestore();
     });
 
     it('should handle network errors', async () => {

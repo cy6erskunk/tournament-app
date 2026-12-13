@@ -299,22 +299,25 @@ export default function Tournament() {
 
       if (!res.ok) {
         setSeedError(await seedFailure(res));
-        context.setLoading(false);
         return;
       }
 
+      // From here on the server may have saved the seeds, so a failure
+      // can't be reported as "seeding failed"
       const players = jsonParser<Player[]>(await res.text());
       if (!players.success) {
-        context.setLoading(false);
+        setSeedError(t("seedUnconfirmed"));
         return;
       }
 
       context.setPlayers(players.value);
     } catch (error) {
+      // Includes a request lost after the server committed the seeds
       console.error(error);
+      setSeedError(t("seedUnconfirmed"));
+    } finally {
+      context.setLoading(false);
     }
-
-    context.setLoading(false);
   }
 
   // An elimination round that follows a pools round is seeded only from the
@@ -451,7 +454,7 @@ export default function Tournament() {
           <button
             type="button"
             className="py-4 px-6 rounded-md shadow-xs border border-black hover:bg-gray-100"
-            onClick={() => seedFromPools(precedingPoolsRound.id)}
+            onClick={() => void seedFromPools(precedingPoolsRound.id)}
           >
             {t("seedFromPools")}
           </button>

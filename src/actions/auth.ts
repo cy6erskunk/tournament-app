@@ -4,7 +4,6 @@
 // access itself before touching the database layer.
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import * as login from "@/database/userLogin";
 import * as session from "@/helpers/getsession";
@@ -26,9 +25,10 @@ export async function getSession() {
   return session.getSession();
 }
 
+// The client navigates afterwards: a redirect() here would reject the
+// action's promise on the client even though logout succeeded
 export async function logout() {
   (await cookies()).delete("token");
-  redirect("/");
 }
 
 // Only ever clears the auth cookie, never an arbitrary name

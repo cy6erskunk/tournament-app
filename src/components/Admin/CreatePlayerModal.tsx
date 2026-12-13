@@ -69,7 +69,7 @@ export default function CreatePlayerModal({
         </div>
       )}
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={(e) => void handleSubmit(e)}>
         <div className="mb-6">
           <label
             htmlFor="new-player-name"

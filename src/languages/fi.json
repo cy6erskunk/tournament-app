@@ -8,7 +8,8 @@
     "password": "Salasana",
     "submit": "Kirjaudu sisään",
     "userorpasswordempty": "Lisää käyttäjätunnus ja salasana",
-    "wronguserorpassword": "Väärä käyttäjätunnus tai salasana"
+    "wronguserorpassword": "Väärä käyttäjätunnus tai salasana",
+    "loginfailed": "Kirjautuminen epäonnistui, yritä uudelleen"
   },
   "Tournament": {
     "loading": "Ladataan turnauksen tietoja...",
@@ -94,13 +95,15 @@
     "markWithdrawn": "Merkitse keskeyttäneeksi",
     "reinstate": "Palauta kilpailuun",
     "removeFailed": "Ottelijan {name} poistaminen epäonnistui. Yritä uudelleen.",
+    "withdrawFailed": "Ottelijan {name} tilan päivittäminen epäonnistui. Yritä uudelleen.",
     "sessionExpired": "Istunto on vanhentunut. Kirjaudu sisään uudelleen."
   },
   "Logout": {
     "logout": "Kirjaudu ulos",
     "login": "Kirjaudu sisään",
     "newplayer": "Uusi ottelija",
-    "returntotournaments": "Turnaukset"
+    "returntotournaments": "Turnaukset",
+    "logoutfailed": "Uloskirjautuminen epäonnistui, yritä uudelleen"
   },
   "NewMatch": {
     "title": "Kierros",
@@ -182,7 +185,8 @@
   "Brackets": {
     "seedFromPools": "Laske sijoitukset poolikierroksesta",
     "boutsUnfenced": "Kaikkia pooliotteluita ei ole vielä otelty: {bouts}. Merkitse keskeyttäneeksi ottelija, joka ei voi jatkaa.",
-    "seedFailed": "Sijoitusten laskeminen epäonnistui."
+    "seedFailed": "Sijoitusten laskeminen epäonnistui.",
+    "seedUnconfirmed": "Sijoitusten tallentumista ei voitu varmistaa. Lataa sivu uudelleen."
   },
   "BulkEntry": {
     "title": "DT Tulosten Syöttö",

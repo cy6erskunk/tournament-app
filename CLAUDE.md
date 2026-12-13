@@ -101,6 +101,7 @@ Core tables: `users`, `tournaments`, `players`, `tournament_players`, `matches`,
 - React Context pattern with custom hooks for type safety
 - Global tournament and user state managed through context providers
 - Database operations abstracted into individual service files
+- Async event handlers: call as `onClick={() => void handler()}`; the handler catches inside, clears its loading flag on every path (usually `finally`) and shows an error. Lint fails on a bare async handler but can't check the catch. Server Actions don't `redirect()` (it rejects the client promise): the client navigates. See `docs/developer-guide.md`
 
 ### Internationalization
 

@@ -98,7 +98,7 @@ export default function RoundManagement({ closeModal }: RoundManagementProps) {
           <option value="pools">{t("typePool")}</option>
           <option value="elimination">{t("typeElimination")}</option>
         </select>
-        <Button onClick={handleCreateRound} disabled={creating} className="text-sm">
+        <Button onClick={() => void handleCreateRound()} disabled={creating} className="text-sm">
           {creating ? t("creating") : t("createRound")}
         </Button>
       </div>
@@ -120,7 +120,7 @@ export default function RoundManagement({ closeModal }: RoundManagementProps) {
               </span>
               <button
                 type="button"
-                onClick={() => handleDeleteRound(round.id)}
+                onClick={() => void handleDeleteRound(round.id)}
                 disabled={deleting === round.id}
                 className="text-red-500 hover:text-red-700 disabled:opacity-50"
                 aria-label={`${t("deleteRound")} ${round.round_order}`}

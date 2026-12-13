@@ -149,55 +149,59 @@ const AddMatch = ({
           : form.player2;
     }
 
-    const res = await fetch("/api/matches", {
-      method: "POST",
-      body: JSON.stringify(form),
-    });
-
-    if (!res.ok) {
-      setLoading(false);
-
-      switch (res.status) {
-        case 400:
-          return alert(t("addmatchfailed"));
-
-        case 409:
-          return alert(
-            `${t("matchexists1")} (${form.player1} & ${form.player2}) ${t(
-              "matchexists2",
-            )}`,
-          );
-
-        default:
-          return alert(t("unexpectederror"));
-      }
-    }
-
-    // Update player objects inside context state
-    const match: MatchRow = await res.json();
-    context.setPlayers((prevPlayers) => {
-      // Find the player with the specific player name
-      return prevPlayers.map((player) => {
-        if (!player) return player;
-        // Check if the player is in the match
-        if (
-          player &&
-          player.player.player_name !== form.player1 &&
-          player.player.player_name !== form.player2
-        ) {
-          return player;
-        }
-
-        // Create a copy of the player and add the match to its matches array
-        return {
-          player: player.player,
-          matches: [...player.matches, match],
-        };
+    try {
+      const res = await fetch("/api/matches", {
+        method: "POST",
+        body: JSON.stringify(form),
       });
-    });
 
-    closeModal();
-    setLoading(false);
+      if (!res.ok) {
+        switch (res.status) {
+          case 400:
+            return alert(t("addmatchfailed"));
+
+          case 409:
+            return alert(
+              `${t("matchexists1")} (${form.player1} & ${form.player2}) ${t(
+                "matchexists2",
+              )}`,
+            );
+
+          default:
+            return alert(t("unexpectederror"));
+        }
+      }
+
+      // Update player objects inside context state
+      const match: MatchRow = await res.json();
+      context.setPlayers((prevPlayers) => {
+        // Find the player with the specific player name
+        return prevPlayers.map((player) => {
+          if (!player) return player;
+          // Check if the player is in the match
+          if (
+            player &&
+            player.player.player_name !== form.player1 &&
+            player.player.player_name !== form.player2
+          ) {
+            return player;
+          }
+
+          // Create a copy of the player and add the match to its matches array
+          return {
+            player: player.player,
+            matches: [...player.matches, match],
+          };
+        });
+      });
+
+      closeModal();
+    } catch (error) {
+      console.error("Error adding match:", error);
+      alert(t("unexpectederror"));
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (context.players.length === 0) {
@@ -223,7 +227,7 @@ const AddMatch = ({
         <h1 className="mb-10 text-center text-2xl font-bold leading-9 tracking-tight text-gray-900">
           {bracketRound != null ? `${bracketRound}. ` : ""}{t("title")}
         </h1>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-6">
           <div className="flex *:grow gap-3">
             <div className="w-1/2 flex flex-col gap-3">
               <label
@@ -335,7 +339,7 @@ const AddMatch = ({
       <h1 className="mb-10 text-center text-2xl font-bold leading-9 tracking-tight text-gray-900">
         {`${context.activeRound}. ${t("title")}`}
       </h1>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-8">
         <div className="flex gap-6 *:grow">
           <div className="w-1/2">
             <label className="flex flex-col items-center gap-3" htmlFor="player1">

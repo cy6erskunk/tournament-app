@@ -38,7 +38,16 @@ export default function Login() {
       return;
     }
 
-    const status = await userLogin(name, password);
+    let status: Awaited<ReturnType<typeof userLogin>>;
+    try {
+      status = await userLogin(name, password);
+    } catch (error) {
+      // Network failure, or a stale action id after a deploy
+      console.error("Error signing in:", error);
+      setLoading(false);
+      alert(t("loginfailed"));
+      return;
+    }
 
     if (!status.success) {
       console.log("Error: " + status.error);
@@ -52,7 +61,7 @@ export default function Login() {
   };
 
   return (
-    <form className="space-y-6" onSubmit={submitForm}>
+    <form className="space-y-6" onSubmit={(e) => void submitForm(e)}>
       <div>
         <label
           htmlFor="name"

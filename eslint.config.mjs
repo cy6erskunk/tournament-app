@@ -32,11 +32,11 @@ export default defineConfig(
     },
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
-      // Async event handlers in JSX attributes are fine in React
-      '@typescript-eslint/no-misused-promises': [
-        'warn',
-        { checksVoidReturn: { attributes: false } },
-      ],
+      // React ignores the promise an async event handler returns, so a
+      // rejection goes unhandled: call it as `() => void handler()` and catch
+      // inside the handler. `void` only satisfies this rule; it can't check
+      // that the handler catches
+      '@typescript-eslint/no-misused-promises': 'error',
     },
   },
   {

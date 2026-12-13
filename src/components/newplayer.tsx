@@ -48,40 +48,45 @@ const Addplayer = ({ closeModal }: AddplayerProps) => {
       return;
     }
 
-    const res = await fetch("/api/newplayer", {
-      method: "POST",
-      body: JSON.stringify(newP),
-    });
+    try {
+      const res = await fetch("/api/newplayer", {
+        method: "POST",
+        body: JSON.stringify(newP),
+      });
 
-    if (!res.ok) {
-      const errorMessage = await res.text();
-      switch (res.status) {
-        case 400:
-          if (errorMessage === "Error adding player to players table") {
-            alert(t("playerinplayerstable", { title: t("title") }));
+      if (!res.ok) {
+        const errorMessage = await res.text();
+        switch (res.status) {
+          case 400:
+            if (errorMessage === "Error adding player to players table") {
+              alert(t("playerinplayerstable", { title: t("title") }));
+              break;
+            }
+            alert(t("erroraddingplayer"));
             break;
-          }
-          alert(t("erroraddingplayer"));
-          break;
-        case 401:
-          alert(t("unauth"));
-          break;
-        default:
-          alert(t("erroraddingplayer"));
+          case 401:
+            alert(t("unauth"));
+            break;
+          default:
+            alert(t("erroraddingplayer"));
+        }
+        return;
       }
+
+      const player = await res.json();
+      context.setPlayers((players) => [...players, player]);
+
+      closeModal();
+    } catch (error) {
+      console.error("Error adding player:", error);
+      alert(t("erroraddingplayer"));
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const player = await res.json();
-    context.setPlayers((players) => [...players, player]);
-
-    closeModal();
-    setLoading(false);
   };
 
   return (
-    <form onSubmit={submitForm} className="space-y-10">
+    <form onSubmit={(e) => void submitForm(e)} className="space-y-10">
       <h2 className="text-center text-2xl font-bold leading-9 tracking-tight text-gray-900">
         {t("title2")}
       </h2>

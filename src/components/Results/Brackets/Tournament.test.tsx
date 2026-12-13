@@ -62,6 +62,7 @@ const messages = {
     seedFromPools: "Seed bracket from pools round",
     boutsUnfenced: "Not all pool bouts have been fenced yet: {bouts}.",
     seedFailed: "Seeding failed.",
+    seedUnconfirmed: "Could not confirm the seeding.",
   },
   Leaderboard: {
     withdrawn: "Withdrawn",
@@ -499,7 +500,7 @@ describe("Brackets/Tournament — seed from pools round", () => {
           JSON.stringify({ error: "Pool bouts not fenced yet", unfenced: [["Alice", "Bob"]] }),
         ),
       })
-      // The retry fails without a response: no stale reason stays on screen
+      // The retry fails without a response: the stale reason is replaced
       .mockRejectedValueOnce(new Error("offline"));
     vi.stubGlobal("fetch", fetchMock);
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -512,11 +513,13 @@ describe("Brackets/Tournament — seed from pools round", () => {
     const button = screen.getByText("Seed bracket from pools round");
 
     fireEvent.click(button);
-    await screen.findByRole("alert");
+    expect((await screen.findByRole("alert")).textContent).toContain("Alice–Bob");
 
     fireEvent.click(button);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe("Could not confirm the seeding."),
+    );
     consoleError.mockRestore();
   });
 
@@ -648,10 +651,11 @@ describe("Brackets/Tournament — seed from pools round", () => {
   });
 
   it.each([
-    ["the response is not ok", () => Promise.resolve({ ok: false, text: () => Promise.resolve("nope") })],
-    ["the body is not JSON", () => Promise.resolve({ ok: true, text: () => Promise.resolve("not json") })],
-    ["fetch rejects", () => Promise.reject(new Error("network down"))],
-  ])("leaves players unchanged and stops loading when %s", async (_label, impl) => {
+    ["the response is not ok", () => Promise.resolve({ ok: false, text: () => Promise.resolve("nope") }), "Seeding failed."],
+    // The server may have saved the seeds: don't claim it failed
+    ["the body is not JSON", () => Promise.resolve({ ok: true, text: () => Promise.resolve("not json") }), "Could not confirm the seeding."],
+    ["fetch rejects", () => Promise.reject(new Error("network down")), "Could not confirm the seeding."],
+  ])("leaves players unchanged, stops loading and reports the failure when %s", async (_label, impl, message) => {
     const setLoading = vi.fn();
     const setPlayers = vi.fn();
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -662,6 +666,7 @@ describe("Brackets/Tournament — seed from pools round", () => {
     await waitFor(() => expect(setLoading).toHaveBeenLastCalledWith(false));
     expect(setLoading).toHaveBeenNthCalledWith(1, true);
     expect(setPlayers).not.toHaveBeenCalled();
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
     consoleError.mockRestore();
   });
 

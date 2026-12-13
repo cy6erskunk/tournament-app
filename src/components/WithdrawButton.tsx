@@ -24,12 +24,21 @@ export function WithdrawButton({ player }: { player: Player }) {
     if (busy) return;
     if (!withdrawn && !window.confirm(`${t("markWithdrawn")}: ${name}?`)) return;
     setBusy(true);
-    const result = await setTournamentPlayerWithdrawn(
-      player.player.tournament_id,
-      name,
-      !withdrawn,
-    );
-    setBusy(false);
+    let result: Awaited<ReturnType<typeof setTournamentPlayerWithdrawn>>;
+    try {
+      result = await setTournamentPlayerWithdrawn(
+        player.player.tournament_id,
+        name,
+        !withdrawn,
+      );
+    } catch (error) {
+      // Network failure, or a stale action id after a deploy
+      console.error("Error updating withdrawal:", error);
+      window.alert(t("withdrawFailed", { name }));
+      return;
+    } finally {
+      setBusy(false);
+    }
     if (!result.success) return;
 
     context.setPlayers((prev) =>

@@ -44,10 +44,18 @@ export function Player({
 
   async function removePlayer() {
     if (window.confirm(`${t("remove")} ${player.player.player_name}?`)) {
-      const result = await removeTournamentPlayer(
-        player.player.tournament_id,
-        player.player.player_name,
-      );
+      let result: Awaited<ReturnType<typeof removeTournamentPlayer>>;
+      try {
+        result = await removeTournamentPlayer(
+          player.player.tournament_id,
+          player.player.player_name,
+        );
+      } catch (error) {
+        // Network failure, or a stale action id after a deploy
+        console.error("Error removing player:", error);
+        window.alert(t("removeFailed", { name: player.player.player_name }));
+        return;
+      }
 
       // Only update local state once the server has deleted the player;
       // otherwise the page would disagree with the database
@@ -95,7 +103,7 @@ export function Player({
       <td>
         <button
           type="button"
-          onClick={() => removePlayer()}
+          onClick={() => void removePlayer()}
           aria-label={`${t("remove")} ${player.player.player_name}`}
           className="bg-red-400 p-1 rounded-full hover:bg-red-500"
         >
