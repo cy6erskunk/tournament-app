@@ -95,6 +95,7 @@
     "markWithdrawn": "Märgi katkestanuks",
     "reinstate": "Taasta võistlusse",
     "removeFailed": "Mängija {name} eemaldamine ebaõnnestus. Proovi uuesti.",
+    "withdrawFailed": "Mängija {name} uuendamine ebaõnnestus. Proovi uuesti.",
     "sessionExpired": "Seanss on aegunud. Palun logi uuesti sisse."
   },
   "Logout": {

@@ -95,6 +95,7 @@
     "markWithdrawn": "Markera som utgått",
     "reinstate": "Återinsätt",
     "removeFailed": "Det gick inte att ta bort {name}. Försök igen.",
+    "withdrawFailed": "Det gick inte att uppdatera {name}. Försök igen.",
     "sessionExpired": "Din session har gått ut. Logga in igen."
   },
   "Logout": {

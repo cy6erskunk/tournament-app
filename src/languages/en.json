@@ -95,6 +95,7 @@
     "markWithdrawn": "Mark as withdrawn",
     "reinstate": "Reinstate",
     "removeFailed": "Could not remove {name}. Please try again.",
+    "withdrawFailed": "Could not update {name}. Please try again.",
     "sessionExpired": "Your session has expired. Please log in again."
   },
   "Logout": {

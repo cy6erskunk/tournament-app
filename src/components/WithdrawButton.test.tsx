@@ -20,7 +20,12 @@ vi.mock("@/context/TournamentContext", () => ({
 }));
 
 const messages = {
-  Leaderboard: { withdrawn: "Withdrawn", markWithdrawn: "Mark as withdrawn", reinstate: "Reinstate" },
+  Leaderboard: {
+    withdrawn: "Withdrawn",
+    markWithdrawn: "Mark as withdrawn",
+    reinstate: "Reinstate",
+    withdrawFailed: "Could not update {name}.",
+  },
 };
 
 const fencer = (name: string, withdrawn: boolean): Player => ({
@@ -99,6 +104,22 @@ describe("WithdrawButton", () => {
     fireEvent.click(button);
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     expect(setTournamentPlayerWithdrawn).toHaveBeenCalledTimes(1);
+    expect(setPlayers).not.toHaveBeenCalled();
+  });
+
+  it("re-enables the button and reports the error when the action rejects", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Network failure, or a stale action id after a deploy
+    setTournamentPlayerWithdrawn.mockRejectedValue(new Error("Failed to fetch"));
+    renderButton(fencer("Ann", false));
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Mark as withdrawn: Ann" });
+
+    fireEvent.click(button);
+    await waitFor(() => expect(alert).toHaveBeenCalledWith("Could not update Ann."));
+    await waitFor(() => expect(button.disabled).toBe(false));
+    expect(consoleError).toHaveBeenCalled();
     expect(setPlayers).not.toHaveBeenCalled();
   });
 
