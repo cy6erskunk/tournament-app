@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { useLocale } from "next-intl";
 import { logout } from "@/actions/auth";
 import { useUserContext } from "@/context/UserContext";
+import { useRouter } from "next/navigation";
 
 interface NavbarProps {
   children?: ReactNode;
@@ -18,6 +19,20 @@ const Navbar = ({ children }: NavbarProps) => {
   const t = useTranslations("Logout");
   const locale = useLocale();
   const account = useUserContext();
+  const router = useRouter();
+
+  async function handleLogout() {
+    account.setUser(null);
+    try {
+      await logout();
+    } catch (error) {
+      // The cookie may still be set: say so instead of failing silently
+      console.error("Error logging out:", error);
+      alert(t("logoutfailed"));
+      return;
+    }
+    router.push("/");
+  }
 
   return (
     <nav className="p-3 bg-blue-500 flex flex-row justify-between mb-5">
@@ -48,14 +63,7 @@ const Navbar = ({ children }: NavbarProps) => {
           {account.user ? (
             <button
               type="button"
-              onClick={() => {
-                account.setUser(null);
-                logout().catch((error: unknown) => {
-                  // The cookie may still be set: say so instead of failing silently
-                  console.error("Error logging out:", error);
-                  alert(t("logoutfailed"));
-                });
-              }}
+              onClick={() => void handleLogout()}
               className="bg-blue-500 hover:bg-blue-700 text-white text-sm font-bold py-2 px-4 border-2 w-full md:w-36 border-white rounded-full m-1 relative justify-center"
             >
               {t("logout")}

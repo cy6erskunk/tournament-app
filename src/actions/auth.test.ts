@@ -3,12 +3,10 @@ import { getSession, logout, removeAuthCookie, userLogin } from "./auth";
 import * as sessionHelper from "@/helpers/getsession";
 import * as loginDb from "@/database/userLogin";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 
 vi.mock("@/helpers/getsession", () => ({ getSession: vi.fn() }));
 vi.mock("@/database/userLogin", () => ({ userLogin: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
 const cookieStore = { delete: vi.fn() };
 
@@ -67,10 +65,9 @@ describe("auth actions", () => {
     expect(cookieStore.delete).toHaveBeenCalledWith("token");
   });
 
-  it("logout clears the auth cookie and redirects home", async () => {
-    await logout();
+  it("logout clears the auth cookie and resolves, without redirecting", async () => {
+    await expect(logout()).resolves.toBeUndefined();
 
     expect(cookieStore.delete).toHaveBeenCalledWith("token");
-    expect(redirect).toHaveBeenCalledWith("/");
   });
 });
