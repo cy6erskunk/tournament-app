@@ -18,6 +18,7 @@ export default function SelectTournament() {
   );
   const [loading, setLoading] = useState(true);
   const [removeTournamentLoading, setRemoveTournamentLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [tournamentsLength, setTournamentsLength] = useState(0);
 
   const getRemoveTournamentButton = (tour: Tournament) => {
@@ -81,6 +82,8 @@ export default function SelectTournament() {
   }, []);
 
   async function loadMoreTournaments() {
+    // Disables the button: a second click would fetch the same offset again
+    setLoadingMore(true);
     try {
       const loadNewTournaments = await getRecentTournaments(
         previousTournaments.length,
@@ -97,6 +100,8 @@ export default function SelectTournament() {
     } catch (error) {
       console.error("Error loading tournaments:", error);
       alert(t("unexpectederror"));
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -106,7 +111,12 @@ export default function SelectTournament() {
     }
     return (
       <div className="flex justify-center">
-        <Button variant="primary" fullWidth onClick={() => void loadMoreTournaments()}>
+        <Button
+          variant="primary"
+          fullWidth
+          disabled={loadingMore}
+          onClick={() => void loadMoreTournaments()}
+        >
           {t("loadMore")}
         </Button>
       </div>

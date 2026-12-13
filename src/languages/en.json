@@ -185,7 +185,8 @@
   "Brackets": {
     "seedFromPools": "Seed bracket from pools round",
     "boutsUnfenced": "Not all pool bouts have been fenced yet: {bouts}. Mark a fencer who can't continue as withdrawn.",
-    "seedFailed": "Seeding failed."
+    "seedFailed": "Seeding failed.",
+    "seedUnconfirmed": "Could not confirm the seeding. Reload the page to see the bracket."
   },
   "BulkEntry": {
     "title": "DT Results Entry",

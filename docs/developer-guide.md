@@ -471,11 +471,48 @@ Use the reusable `Button` component with variants:
 ```typescript
 import Button from "@/components/Button";
 
-<Button variant="primary" onClick={handleSave}>Save</Button>
-<Button variant="danger" onClick={handleDelete}>Delete</Button>
+// handleSave and handleDelete are async: call them through void
+<Button variant="primary" onClick={() => void handleSave()}>Save</Button>
+<Button variant="danger" onClick={() => void handleDelete()}>Delete</Button>
 <Button variant="secondary" onClick={handleCancel}>Cancel</Button>
 <Button variant="admin-primary" fullWidth>Admin Action</Button>
 ```
+
+### Async Event Handlers
+
+React ignores the promise an event handler returns, so a rejected `fetch` or
+Server Action call is an unhandled rejection: a loading flag set before it
+stays set, and the user sees nothing. An async handler catches inside, clears
+its loading state on every path and shows an error:
+
+```typescript
+async function handleSave() {
+  setLoading(true);
+  try {
+    const res = await fetch("/api/...", { method: "POST" });
+    if (!res.ok) {
+      setError(t("saveFailed"));
+      return;
+    }
+    // ...
+  } catch (error) {
+    console.error("Error saving:", error);
+    setError(t("saveFailed"));
+  } finally {
+    setLoading(false);
+  }
+}
+
+<Button onClick={() => void handleSave()}>Save</Button>
+```
+
+Lint (`@typescript-eslint/no-misused-promises`) fails on an async function
+passed straight to a JSX attribute. `() => void handleSave()` passes lint
+whatever the handler does, so the catch inside is up to you.
+
+A Server Action that calls `redirect()` rejects its promise on the client even
+when it succeeds, so a catch around it would report the redirect as a failure.
+Return from the action and navigate on the client instead (see `logout`).
 
 ### Modal Component
 

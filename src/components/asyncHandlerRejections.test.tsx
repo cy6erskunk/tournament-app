@@ -109,13 +109,88 @@ describe("SelectTournament", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Remove T2" }).disabled).toBe(false);
   });
 
-  it("reports the error when loading more rejects", async () => {
+  it("removes nothing when the confirmation is cancelled", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.mocked(window.confirm).mockReturnValue(false);
     await renderList();
-    vi.mocked(getRecentTournaments).mockRejectedValueOnce(new Error("Failed to fetch"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove T1" }));
+
+    expect(window.confirm).toHaveBeenCalledWith(`${messages.Select.remove} T1?`);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("T1")).toBeTruthy();
+  });
+
+  it("keeps the tournament and reports the error when the server refuses", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: false })));
+    await renderList();
+
+    const remove = screen.getByRole<HTMLButtonElement>("button", { name: "Remove T1" });
+    fireEvent.click(remove);
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith(messages.Select.unexpectederror));
+    await waitFor(() => expect(remove.disabled).toBe(false));
+    expect(screen.getByText("T1")).toBeTruthy();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it("appends the next page when loading more", async () => {
+    await renderList();
+    vi.mocked(getRecentTournaments).mockResolvedValueOnce({
+      success: true,
+      value: [{ id: 21, name: "T21" }],
+    } as never);
+
+    fireEvent.click(screen.getByRole("button", { name: messages.Select.loadMore }));
+
+    await screen.findByText("T21");
+    expect(getRecentTournaments).toHaveBeenLastCalledWith(20);
+    expect(screen.getByText("T1")).toBeTruthy();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it("loads the next page only once when Load More is clicked twice", async () => {
+    await renderList();
+    let resolve!: (v: unknown) => void;
+    vi.mocked(getRecentTournaments).mockReturnValueOnce(
+      new Promise((r) => (resolve = r)) as never,
+    );
+    const loadMore = screen.getByRole<HTMLButtonElement>("button", { name: messages.Select.loadMore });
+
+    fireEvent.click(loadMore);
+    await waitFor(() => expect(loadMore.disabled).toBe(true));
+    fireEvent.click(loadMore);
+    resolve({ success: true, value: [{ id: 21, name: "T21" }] });
+
+    await screen.findByText("T21");
+    expect(screen.getAllByText("T21")).toHaveLength(1);
+    // Once on mount, once for the page
+    expect(getRecentTournaments).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports the error when loading more fails", async () => {
+    await renderList();
+    vi.mocked(getRecentTournaments).mockResolvedValueOnce({
+      success: false,
+      error: "nope",
+    } as never);
 
     fireEvent.click(screen.getByRole("button", { name: messages.Select.loadMore }));
 
     await waitFor(() => expect(alert).toHaveBeenCalledWith(messages.Select.unexpectederror));
+    expect(screen.getByText("T20")).toBeTruthy();
+  });
+
+  it("reports the error when loading more rejects", async () => {
+    await renderList();
+    vi.mocked(getRecentTournaments).mockRejectedValueOnce(new Error("Failed to fetch"));
+    const loadMore = screen.getByRole<HTMLButtonElement>("button", { name: messages.Select.loadMore });
+
+    fireEvent.click(loadMore);
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith(messages.Select.unexpectederror));
+    await waitFor(() => expect(loadMore.disabled).toBe(false));
     expect(screen.getByText("T20")).toBeTruthy();
   });
 });
@@ -134,7 +209,19 @@ describe("NewTournament", () => {
 });
 
 describe("Navbar", () => {
-  it("reports the error when logging out rejects", async () => {
+  it("logs out and goes home without an error message", async () => {
+    vi.mocked(logout).mockResolvedValueOnce(undefined);
+    render(withIntl(<Navbar />));
+
+    fireEvent.click(screen.getByRole("button", { name: messages.Logout.logout }));
+
+    expect(setUser).toHaveBeenCalledWith(null);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    expect(alert).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it("reports the error and stays put when logging out rejects", async () => {
     vi.mocked(logout).mockRejectedValueOnce(new Error("Failed to fetch"));
     render(withIntl(<Navbar />));
 
@@ -142,6 +229,7 @@ describe("Navbar", () => {
 
     expect(setUser).toHaveBeenCalledWith(null);
     await waitFor(() => expect(alert).toHaveBeenCalledWith(messages.Logout.logoutfailed));
+    expect(push).not.toHaveBeenCalled();
   });
 });
 

@@ -168,4 +168,22 @@ describe("Addplayer - pool dropdown", () => {
     expect(mockCloseModal).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
+
+  it("reports a refused request through the status handling, not the catch", async () => {
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: false, status: 401, text: async () => "" }),
+    ) as unknown as typeof fetch;
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    render(<Addplayer closeModal={mockCloseModal} playerList={[]} />);
+    const nameInput = screen.getByPlaceholderText("Name");
+    fireEvent.change(nameInput, { target: { value: "Alice" } });
+    fireEvent.submit(nameInput.closest("form")!);
+
+    await waitFor(() => expect(global.alert).toHaveBeenCalledWith("Unauthorized access"));
+    expect(global.alert).toHaveBeenCalledTimes(1);
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(mockSetPlayers).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
 });

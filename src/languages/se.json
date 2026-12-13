@@ -185,7 +185,8 @@
   "Brackets": {
     "seedFromPools": "Placera elimineringsrundan utifrån poolrundan",
     "boutsUnfenced": "Alla poolmatcher har inte fäktats än: {bouts}. Markera en spelare som inte kan fortsätta som utgått.",
-    "seedFailed": "Placeringen misslyckades."
+    "seedFailed": "Placeringen misslyckades.",
+    "seedUnconfirmed": "Det gick inte att bekräfta placeringen. Ladda om sidan."
   },
   "BulkEntry": {
     "title": "DT Resultatinmatning",

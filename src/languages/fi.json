@@ -185,7 +185,8 @@
   "Brackets": {
     "seedFromPools": "Laske sijoitukset poolikierroksesta",
     "boutsUnfenced": "Kaikkia pooliotteluita ei ole vielä otelty: {bouts}. Merkitse keskeyttäneeksi ottelija, joka ei voi jatkaa.",
-    "seedFailed": "Sijoitusten laskeminen epäonnistui."
+    "seedFailed": "Sijoitusten laskeminen epäonnistui.",
+    "seedUnconfirmed": "Sijoitusten tallentumista ei voitu varmistaa. Lataa sivu uudelleen."
   },
   "BulkEntry": {
     "title": "DT Tulosten Syöttö",

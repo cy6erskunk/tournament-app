@@ -302,16 +302,19 @@ export default function Tournament() {
         return;
       }
 
+      // From here on the server may have saved the seeds, so a failure
+      // can't be reported as "seeding failed"
       const players = jsonParser<Player[]>(await res.text());
       if (!players.success) {
-        setSeedError(t("seedFailed"));
+        setSeedError(t("seedUnconfirmed"));
         return;
       }
 
       context.setPlayers(players.value);
     } catch (error) {
+      // Includes a request lost after the server committed the seeds
       console.error(error);
-      setSeedError(t("seedFailed"));
+      setSeedError(t("seedUnconfirmed"));
     } finally {
       context.setLoading(false);
     }

@@ -34,7 +34,8 @@ export default defineConfig(
       '@typescript-eslint/no-floating-promises': 'error',
       // React ignores the promise an async event handler returns, so a
       // rejection goes unhandled: call it as `() => void handler()` and catch
-      // inside the handler
+      // inside the handler. `void` only satisfies this rule; it can't check
+      // that the handler catches
       '@typescript-eslint/no-misused-promises': 'error',
     },
   },
