@@ -31,14 +31,23 @@ function NewTournament() {
 
   const handleCreate = async () => {
     setLoading(true);
-    const result = await createTournament(
-      new Date(),
-      rounds,
-      name.trim() || defaultName,
-      requireIdentity,
-      publicResults,
-    );
-    setLoading(false);
+    let result: Awaited<ReturnType<typeof createTournament>>;
+    try {
+      result = await createTournament(
+        new Date(),
+        rounds,
+        name.trim() || defaultName,
+        requireIdentity,
+        publicResults,
+      );
+    } catch (error) {
+      // Network failure, or a stale action id after a deploy
+      console.error("Error creating tournament:", error);
+      alert(t("createfailed"));
+      return;
+    } finally {
+      setLoading(false);
+    }
 
     if (!result.success) {
       alert(t("createfailed"));
@@ -108,7 +117,7 @@ function NewTournament() {
 
       <Button
         disabled={loading}
-        onClick={handleCreate}
+        onClick={() => void handleCreate()}
         variant="primary"
         fullWidth
         className="font-semibold"

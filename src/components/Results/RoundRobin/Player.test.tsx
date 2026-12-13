@@ -172,6 +172,17 @@ describe("RoundRobin/Player — removing a fencer", () => {
     expect(context.setPlayers).not.toHaveBeenCalled();
   });
 
+  it("keeps the fencer on the page and reports the error when the call rejects", async () => {
+    // Network failure, or a stale action id after a deploy
+    remove.mockRejectedValue(new Error("Failed to fetch"));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    clickRemove();
+
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith("Could not remove Ann."));
+    expect(context.setPlayers).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
   it("asks an admin whose session expired to log in again, and keeps the fencer", async () => {
     remove.mockResolvedValue({ success: false, error: "Unauthorized" });
     clickRemove();

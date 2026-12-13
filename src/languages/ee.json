@@ -8,7 +8,8 @@
     "password": "Parool",
     "submit": "Logi sisse",
     "userorpasswordempty": "Kasutaja või parool on tühi",
-    "wronguserorpassword": "Vale kasutajanimi või parool"
+    "wronguserorpassword": "Vale kasutajanimi või parool",
+    "loginfailed": "Sisselogimine ebaõnnestus, proovi uuesti"
   },
   "Tournament": {
     "loading": "Turniiri teabe laadimine...",
@@ -100,7 +101,8 @@
     "logout": "Logi välja",
     "login": "Logi sisse",
     "newplayer": "Uus mängija",
-    "returntotournaments": "Turniirid"
+    "returntotournaments": "Turniirid",
+    "logoutfailed": "Väljalogimine ebaõnnestus, proovi uuesti"
   },
   "NewMatch": {
     "title": "Raund",

@@ -8,7 +8,8 @@
     "password": "Password",
     "submit": "Sign in",
     "userorpasswordempty": "User or password is empty",
-    "wronguserorpassword": "Wrong username or password"
+    "wronguserorpassword": "Wrong username or password",
+    "loginfailed": "Sign-in failed, please try again"
   },
   "Tournament": {
     "loading": "Loading tournament information...",
@@ -100,7 +101,8 @@
     "logout": "Logout",
     "login": "Login",
     "newplayer": "New player",
-    "returntotournaments": "Tournaments"
+    "returntotournaments": "Tournaments",
+    "logoutfailed": "Logout failed, please try again"
   },
   "NewMatch": {
     "title": "Round",

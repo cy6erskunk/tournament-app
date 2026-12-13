@@ -95,4 +95,26 @@ describe("Login", () => {
     // The fresh session cookie must survive: no second clear after logging in
     expect(removeAuthCookie).toHaveBeenCalledOnce();
   });
+
+  it("reports the failure and re-enables the form when the login call rejects", async () => {
+    vi.mocked(getSession).mockResolvedValue({ success: false, error: "No cookie found" });
+    // Network failure, or a stale action id after a deploy
+    vi.mocked(userLogin).mockRejectedValue(new Error("Failed to fetch"));
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    renderLogin();
+    await waitFor(() => expect(removeAuthCookie).toHaveBeenCalledOnce());
+    fireEvent.change(screen.getByLabelText(messages.Login.name), { target: { value: "alice" } });
+    fireEvent.change(screen.getByLabelText(messages.Login.password), { target: { value: "secret" } });
+    const signIn = screen.getByRole("button", { name: messages.Login.submit }) as HTMLButtonElement;
+    fireEvent.click(signIn);
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith(messages.Login.loginfailed));
+    await waitFor(() => expect(signIn.disabled).toBe(false));
+    expect(push).not.toHaveBeenCalled();
+    expect(setUser).not.toHaveBeenCalled();
+    alert.mockRestore();
+    consoleError.mockRestore();
+  });
 });

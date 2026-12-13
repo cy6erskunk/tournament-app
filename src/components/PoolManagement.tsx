@@ -119,7 +119,7 @@ export default function PoolManagement({ closeModal }: PoolManagementProps) {
 
       {/* Create new pool */}
       <Button
-        onClick={handleCreatePool}
+        onClick={() => void handleCreatePool()}
         disabled={creating}
         className="self-start text-sm"
       >
@@ -138,7 +138,7 @@ export default function PoolManagement({ closeModal }: PoolManagementProps) {
               <span className="font-medium">{pool.name}</span>
               <button
                 type="button"
-                onClick={() => handleDeletePool(pool.id)}
+                onClick={() => void handleDeletePool(pool.id)}
                 disabled={deleting === pool.id}
                 className="text-red-500 hover:text-red-700 disabled:opacity-50"
                 aria-label={`${t("deletePool")} ${pool.name}`}
@@ -177,7 +177,7 @@ export default function PoolManagement({ closeModal }: PoolManagementProps) {
                   value={player.player.pool_id ?? ""}
                   disabled={assigning === player.player.player_name}
                   onChange={(e) =>
-                    handleAssignPlayer(
+                    void handleAssignPlayer(
                       player.player.player_name,
                       e.target.value === "" ? null : Number(e.target.value),
                     )

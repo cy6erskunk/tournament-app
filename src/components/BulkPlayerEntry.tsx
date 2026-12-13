@@ -37,6 +37,9 @@ export default function BulkPlayerEntry({ tournamentId, onDone }: Props) {
       } else {
         alert(t("unexpectederror"));
       }
+    } catch (error) {
+      console.error("Error adding players:", error);
+      alert(t("unexpectederror"));
     } finally {
       setLoading(false);
     }
@@ -67,7 +70,7 @@ export default function BulkPlayerEntry({ tournamentId, onDone }: Props) {
         <Button
           variant="primary"
           disabled={loading || text.trim().length === 0}
-          onClick={handleAdd}
+          onClick={() => void handleAdd()}
           fullWidth
         >
           {loading ? t("addingPlayers") : t("addPlayersButton")}

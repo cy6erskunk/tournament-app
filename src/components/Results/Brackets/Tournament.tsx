@@ -299,22 +299,22 @@ export default function Tournament() {
 
       if (!res.ok) {
         setSeedError(await seedFailure(res));
-        context.setLoading(false);
         return;
       }
 
       const players = jsonParser<Player[]>(await res.text());
       if (!players.success) {
-        context.setLoading(false);
+        setSeedError(t("seedFailed"));
         return;
       }
 
       context.setPlayers(players.value);
     } catch (error) {
       console.error(error);
+      setSeedError(t("seedFailed"));
+    } finally {
+      context.setLoading(false);
     }
-
-    context.setLoading(false);
   }
 
   // An elimination round that follows a pools round is seeded only from the
@@ -451,7 +451,7 @@ export default function Tournament() {
           <button
             type="button"
             className="py-4 px-6 rounded-md shadow-xs border border-black hover:bg-gray-100"
-            onClick={() => seedFromPools(precedingPoolsRound.id)}
+            onClick={() => void seedFromPools(precedingPoolsRound.id)}
           >
             {t("seedFromPools")}
           </button>

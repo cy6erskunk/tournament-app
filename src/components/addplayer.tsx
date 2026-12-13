@@ -53,42 +53,47 @@ const Addplayer = ({ closeModal, playerList }: AddplayerProps) => {
       return;
     }
 
-    const res = await fetch("/api/addplayer", {
-      method: "POST",
-      body: JSON.stringify(newP),
-    });
+    try {
+      const res = await fetch("/api/addplayer", {
+        method: "POST",
+        body: JSON.stringify(newP),
+      });
 
-    if (!res.ok) {
-      const errorMessage = await res.text();
-      switch (res.status) {
-        case 400:
-          if (
-            errorMessage === "Error adding player to tournament_players table"
-          ) {
-            alert(t("playernotfound", { title2: t("title2") }));
+      if (!res.ok) {
+        const errorMessage = await res.text();
+        switch (res.status) {
+          case 400:
+            if (
+              errorMessage === "Error adding player to tournament_players table"
+            ) {
+              alert(t("playernotfound", { title2: t("title2") }));
+              break;
+            }
+            alert(t("erroraddingplayer"));
             break;
-          }
-          alert(t("erroraddingplayer"));
-          break;
-        case 401:
-          alert(t("unauth"));
-          break;
-        default:
-          alert(t("erroraddingplayer"));
+          case 401:
+            alert(t("unauth"));
+            break;
+          default:
+            alert(t("erroraddingplayer"));
+        }
+        return;
       }
+
+      const player = await res.json();
+      context.setPlayers((players) => [...players, player]);
+
+      closeModal();
+    } catch (error) {
+      console.error("Error adding player:", error);
+      alert(t("erroraddingplayer"));
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const player = await res.json();
-    context.setPlayers((players) => [...players, player]);
-
-    closeModal();
-    setLoading(false);
   };
 
   return (
-    <form onSubmit={submitForm} className="space-y-10">
+    <form onSubmit={(e) => void submitForm(e)} className="space-y-10">
       <h2 className="text-center text-2xl font-bold leading-9 tracking-tight text-gray-900">
         {t("title")}
       </h2>

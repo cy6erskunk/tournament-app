@@ -72,7 +72,7 @@ export default function DeleteUserModal({
         <Button onClick={handleClose} disabled={loading} variant="admin-cancel">
           {t("cancel")}
         </Button>
-        <Button onClick={handleDelete} disabled={loading} variant="danger">
+        <Button onClick={() => void handleDelete()} disabled={loading} variant="danger">
           {loading ? t("deleting") : t("delete")}
         </Button>
       </div>

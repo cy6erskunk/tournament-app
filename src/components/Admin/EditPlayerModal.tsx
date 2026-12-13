@@ -73,7 +73,7 @@ export default function EditPlayerModal({
         </div>
       )}
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={(e) => void handleSubmit(e)}>
         <div className="mb-6">
           <label
             htmlFor="edit-player-name"

@@ -48,9 +48,13 @@ const Navbar = ({ children }: NavbarProps) => {
           {account.user ? (
             <button
               type="button"
-              onClick={async () => {
+              onClick={() => {
                 account.setUser(null);
-                await logout();
+                logout().catch((error: unknown) => {
+                  // The cookie may still be set: say so instead of failing silently
+                  console.error("Error logging out:", error);
+                  alert(t("logoutfailed"));
+                });
               }}
               className="bg-blue-500 hover:bg-blue-700 text-white text-sm font-bold py-2 px-4 border-2 w-full md:w-36 border-white rounded-full m-1 relative justify-center"
             >

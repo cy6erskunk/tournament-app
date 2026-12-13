@@ -65,7 +65,7 @@ export default function EditUserModal({
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title={t("editUser")}>
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={(e) => void handleSubmit(e)}>
         {error && (
           <div className="rounded-md bg-red-50 p-4 mb-4">
             <p className="text-sm text-red-800">{error}</p>

@@ -8,7 +8,8 @@
     "password": "Salasana",
     "submit": "Kirjaudu sisään",
     "userorpasswordempty": "Lisää käyttäjätunnus ja salasana",
-    "wronguserorpassword": "Väärä käyttäjätunnus tai salasana"
+    "wronguserorpassword": "Väärä käyttäjätunnus tai salasana",
+    "loginfailed": "Kirjautuminen epäonnistui, yritä uudelleen"
   },
   "Tournament": {
     "loading": "Ladataan turnauksen tietoja...",
@@ -100,7 +101,8 @@
     "logout": "Kirjaudu ulos",
     "login": "Kirjaudu sisään",
     "newplayer": "Uusi ottelija",
-    "returntotournaments": "Turnaukset"
+    "returntotournaments": "Turnaukset",
+    "logoutfailed": "Uloskirjautuminen epäonnistui, yritä uudelleen"
   },
   "NewMatch": {
     "title": "Kierros",

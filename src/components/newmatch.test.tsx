@@ -262,6 +262,29 @@ describe('AddMatch - Priority Wins', () => {
     expect(mockCloseModal).toHaveBeenCalled();
   });
 
+  it('reports the error and re-enables submit when fetch rejects', async () => {
+    (global.fetch as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('Failed to fetch'));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(
+      <AddMatch
+        closeModal={mockCloseModal}
+        player={mockPlayer}
+        opponent={mockOpponent}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText('Points', { selector: '#points1' }), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Points', { selector: '#points2' }), { target: { value: '3' } });
+    const submitButton = screen.getByText('Submit').closest('button')!;
+    fireEvent.click(submitButton);
+
+    await waitFor(() => expect(global.alert).toHaveBeenCalledWith('Unexpected error'));
+    await waitFor(() => expect(submitButton.disabled).toBe(false));
+    expect(mockCloseModal).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
   it('should set player2 as winner when player2 has higher score', async () => {
     const mockMatch = {
       id: 1,

@@ -8,7 +8,8 @@
     "password": "Lösenord",
     "submit": "Logga in",
     "userorpasswordempty": "Användaren eller lösenordet är tomt",
-    "wronguserorpassword": "fel användarnamn eller lösenord"
+    "wronguserorpassword": "fel användarnamn eller lösenord",
+    "loginfailed": "Inloggningen misslyckades, försök igen"
   },
   "Tournament": {
     "loading": "Laddar turneringsinformation...",
@@ -100,7 +101,8 @@
     "logout": "Logga ut",
     "login": "Logga in",
     "newplayer": "Ny spelare",
-    "returntotournaments": "Turneringan"
+    "returntotournaments": "Turneringan",
+    "logoutfailed": "Utloggningen misslyckades, försök igen"
   },
   "NewMatch": {
     "title": "Runda",

@@ -38,6 +38,7 @@ function EditButton() {
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
   const t = useTranslations("AddPlayer");
+  const tSelect = useTranslations("Select");
   const [input, setInput] = useState<string>("");
   const [requireIdentity, setRequireIdentity] = useState(false);
   const [publicResults, setPublicResults] = useState(false);
@@ -71,7 +72,12 @@ function EditButton() {
           public_results: publicResults,
         } as typeof context.tournament;
         context.setTournament(update);
+      } else {
+        alert(tSelect("unexpectederror"));
       }
+    } catch (error) {
+      console.error("Error saving tournament:", error);
+      alert(tSelect("unexpectederror"));
     } finally {
       setLoading(false);
       closeModal();
@@ -140,7 +146,7 @@ function EditButton() {
             </label>
           </div>
           <div className="flex items-center justify-center gap-2 text-sm font-semibold">
-            <Button disabled={loading} onClick={handleSave} variant="primary" fullWidth>
+            <Button disabled={loading} onClick={() => void handleSave()} variant="primary" fullWidth>
               {t("submit")}
             </Button>
             <Button onClick={closeModal} variant="secondary" fullWidth>
