@@ -339,4 +339,5 @@ PR descriptions and review comments paste `npm run pr-facts` output verbatim ins
 
 - Environment variables (`POSTGRES_URL`, `JWT_SECRET`, `CORS_ALLOWED_ORIGIN`) must be set in Vercel dashboard
 - Migrations run automatically after successful build via `postbuild` hook
+- Functions run in `fra1` (`vercel.json` → `regions`), the region of the Neon database: keep them together, since every query is a round trip between them (Vercel's default, `iad1`, put the US Atlantic in each one)
 - No `.env` file needed - uses Vercel environment variables
