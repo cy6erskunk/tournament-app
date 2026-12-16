@@ -197,8 +197,9 @@ the facts table. **Don't fix anything.**
 
 - **changes-required**: suggest fixing only the blockers and should-fix items;
   after those commits, the next `/pre-pr` reviews just that delta.
-- **merge**: the review loop ends here. If there are nits, list them and ask
-  the user how to proceed: file them as **one** follow-up issue (`gh issue create
-  --repo <owner/repo from origin>`, linked from the PR with `gh pr comment`), fix
-  some now (the fix commits then need a `/pre-pr` of that delta), or leave them.
+- **merge**: the review loop ends here unless the user chooses to fix nits
+  now. If there are nits, list them and ask the user how to proceed: file them
+  as **one** follow-up issue (`gh issue create --repo <owner/repo from origin>`,
+  linked from the PR with `gh pr comment`, or once the PR exists), fix some now
+  (the fix commits then need a `/pre-pr` of that delta), or leave them.
   Don't create the issue or make fix commits until the user picks one.
