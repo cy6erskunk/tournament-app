@@ -92,7 +92,7 @@ npm run test         # Run all tests (must pass before commits)
 npm run test:watch   # Run tests in watch mode
 npm run lint         # Run ESLint
 npm run lint:fix     # Auto-fix lint issues
-npm run build        # Run tests + production build
+npm run build        # Production build (no tests)
 npm run prod         # Run tests + build + start production
 ```
 
@@ -105,7 +105,7 @@ npm run test         # All 265+ tests must pass
 npm run lint         # No lint errors
 ```
 
-The build command (`npm run build`) runs tests automatically, so a successful build guarantees passing tests.
+Tests are not part of `npm run build`: they run in CI and via `npm run prod`.
 
 ---
 
@@ -802,18 +802,19 @@ npm run test
    - `JWT_SECRET` — Secret key for JWT signing
    - `CORS_ALLOWED_ORIGIN` — Allowed origin for QR match submissions
 3. Deploy — Vercel automatically:
-   - Runs `npm run build` (includes tests)
+   - Runs `npm run build` (tests are not part of the build: they run in CI)
    - Runs `npm run postbuild` (applies migrations)
    - Deploys the Next.js application
+
+Functions run in `fra1` (Frankfurt), set by `regions` in `vercel.json`, which overrides the dashboard's Function Region setting. Keep it in the Neon database's region: every query is a round trip between the two.
 
 ### Build Process
 
 ```
 npm run build
-  ├── vitest run          # Tests must pass
   └── next build          # Production build
       └── postbuild
-          └── npm run migrate  # Apply migrations
+          └── tsx src/database/migrator.ts  # Apply migrations
 ```
 
 ---
