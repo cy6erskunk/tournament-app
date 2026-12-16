@@ -802,9 +802,11 @@ npm run test
    - `JWT_SECRET` — Secret key for JWT signing
    - `CORS_ALLOWED_ORIGIN` — Allowed origin for QR match submissions
 3. Deploy — Vercel automatically:
-   - Runs `npm run build` (includes tests)
+   - Runs `npm run build` (tests are not part of the build: they run in CI)
    - Runs `npm run postbuild` (applies migrations)
    - Deploys the Next.js application
+
+Functions run in `fra1` (Frankfurt), set by `regions` in `vercel.json`, which overrides the dashboard's Function Region setting. Keep it in the Neon database's region: every query is a round trip between the two.
 
 ### Build Process
 

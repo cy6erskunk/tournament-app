@@ -381,6 +381,8 @@ This means:
 
 The project is currently set up for deployment on Vercel. Connect your Vercel account to the repository or a fork of it and configure the deployment settings.
 
+Functions are pinned to the `fra1` (Frankfurt) region in `vercel.json`, next to the Neon database, since every query is a round trip between the two. If your database is in another region, change `regions` in `vercel.json` to the Vercel region closest to it. The file overrides the Function Region setting in the Vercel dashboard.
+
 ### Environment Variables on Vercel
 
 Set the following environment variables in your Vercel project dashboard:
@@ -393,10 +395,11 @@ Set the following environment variables in your Vercel project dashboard:
 
 Migrations run automatically after each deployment via the `postbuild` script. The deployment process:
 
-1. Tests run (`vitest run`)
-2. Build completes (`next build`)
-3. Migrations apply (`postbuild` hook runs `tsx src/database/migrator.ts`)
-4. App starts
+1. Build completes (`next build`)
+2. Migrations apply (`postbuild` hook runs `tsx src/database/migrator.ts`)
+3. App starts
+
+Tests are not part of the build: they run in CI (`.github/workflows/node.js.yml`) and via `npm run prod`.
 
 Migrations use environment variables from Vercel dashboard - no `.env` file needed in production.
 
